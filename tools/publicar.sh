@@ -15,11 +15,14 @@ SAT="${1:-tools/mosaico/saida/completo/sat}"
 # Compara com o que está NO AR: se algum arquivo do app mudou e VERSAO é a mesma, recusa.
 URL="https://agro-visitas.kauemoreiraalternativo.workers.dev"
 versao() { grep -o "const VERSAO = '[^']*'" | head -1; }
-NO_AR="$(curl -fsS "$URL/sw.js" | versao || true)"
+# python em vez de curl: o curl do Windows (schannel) falha com o TLS da Cloudflare
+baixar() { python -c "import sys,urllib.request; sys.stdout.buffer.write(urllib.request.urlopen(urllib.request.Request(sys.argv[1], headers={'User-Agent': 'agro-visitas-publicar'}), timeout=30).read())" "$1"; }
+NO_AR="$(baixar "$URL/sw.js" | versao || true)"
 LOCAL="$(versao < sw.js)"
+[ -n "$NO_AR" ] || echo "Aviso: não consegui ler a versão no ar; checagem de VERSAO pulada."
 if [ -n "$NO_AR" ] && [ "$NO_AR" = "$LOCAL" ]; then
   for f in index.html styles.css app.js mapimage.js relatorio.js manifest.webmanifest; do
-    if ! curl -fsS "$URL/$f" | cmp -s - "$f"; then
+    if ! baixar "$URL/$f" | cmp -s - "$f"; then
       echo "$f mudou desde a última publicação, mas VERSAO em sw.js continua $LOCAL. Aumente VERSAO antes de publicar."; exit 1
     fi
   done
