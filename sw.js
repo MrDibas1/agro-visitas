@@ -1,16 +1,15 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos. */
-const VERSAO = 'v11'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v12'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 const TILES = 'tiles-v1';
+// bibliotecas ficam em vendor/ (mesmo site): CDN externo pode estar bloqueado na rede do celular
 const ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'mapimage.js', 'relatorio.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
-  'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css',
-  'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
-  'https://cdn.jsdelivr.net/npm/dexie@4.0.8/dist/dexie.min.js',
-  'https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js',
-  'https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js',
-  'https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js'
+  'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
+  'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
+  'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png', 'vendor/leaflet/images/marker-shadow.png',
+  'vendor/dexie.min.js', 'vendor/turf.min.js', 'vendor/pdfmake.min.js', 'vendor/vfs_fonts.js'
 ];
 const eTile = url => url.hostname === 'tile.openstreetmap.org' || url.hostname === 'tiles.maps.eox.at';
 

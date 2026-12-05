@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -153,11 +153,35 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dexie@4.0.8/dist/dexie.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js"></script>
+  <!-- Mostra na tela qualquer erro de JavaScript: no celular não há console para ver o que quebrou -->
+  <script>
+    (function () {
+      function mostrarErro(msg) {
+        var el = document.getElementById('erro-js');
+        if (!el) {
+          el = document.createElement('div'); el.id = 'erro-js'; el.setAttribute('role', 'alert');
+          el.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7a1f12;color:#fff;padding:12px 14px;border-radius:10px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+          document.body.appendChild(el);
+        }
+        el.textContent = 'Erro no app: ' + msg + ' — recarregue a página. Se continuar, mande um print deste aviso.';
+      }
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window) { // falha de carregamento: só scripts e CSS (imagem de mapa offline não é erro)
+          if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') mostrarErro('falha ao carregar ' + (t.src || t.href));
+          return;
+        }
+        mostrarErro(e.message);
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { mostrarErro((e.reason && e.reason.message) || String(e.reason)); });
+    })();
+  </script>
+  <!-- bibliotecas hospedadas junto com o app (vendor/): CDN externo pode estar bloqueado na rede do celular -->
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/dexie.min.js"></script>
+  <script src="vendor/turf.min.js"></script>
+  <script src="vendor/pdfmake.min.js"></script>
+  <script src="vendor/vfs_fonts.js"></script>
   <script src="mapimage.js"></script>
   <script src="relatorio.js"></script>
   <script src="app.js"></script>

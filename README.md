@@ -50,7 +50,9 @@ Modelo de dados (Dexie): `fazendas` → `talhoes` → `visitas` → `ocorrencias
 
 ## Bibliotecas (todas open source)
 
-Leaflet 1.9.4 · Dexie 4.0.8 · Turf 7.1.0 · pdfmake 0.2.10, carregadas do jsDelivr e guardadas pelo service worker.
+Leaflet 1.9.4 · Dexie 4.0.8 · Turf 7.1.0 · pdfmake 0.2.10, hospedadas junto com o app em `vendor/` e guardadas pelo service worker. Não use CDN externo: se a rede do celular bloquear o CDN, o `app.js` quebra na primeira linha e nenhum botão responde (aconteceu num iPhone).
+
+Se algum erro de JavaScript acontecer, um aviso vermelho aparece no topo da tela com a mensagem, já que no celular não há console.
 
 Mapas: OpenStreetMap e Sentinel-2 cloudless 2020 (EOX).
 
