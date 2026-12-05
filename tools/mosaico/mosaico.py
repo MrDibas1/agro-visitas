@@ -141,7 +141,8 @@ def main():
     ap.add_argument("--saida", default="saida/amostra")
     a = ap.parse_args()
 
-    configure_rio(cloud_defaults=True, aws={"aws_unsigned": True})
+    configure_rio(cloud_defaults=True, aws={"aws_unsigned": True},
+                  GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3, GDAL_HTTP_TIMEOUT=60)  # rede instável: o GDAL refaz o pedido
     lon, lat = a.centro
     dlat = a.raio_km / 111.32
     dlon = a.raio_km / (111.32 * math.cos(math.radians(lat)))
@@ -177,15 +178,16 @@ def main():
         x0 = -R + (tx0 + bx) * TILE * RES
         y1 = R - (ty0 + by) * TILE * RES
         gbox = GeoBox((h * TILE, w * TILE), Affine(RES, 0, x0, 0, -RES, y1), "EPSG:3857")
-        for tentativa in range(1, 4):  # a rede pode falhar no meio de horas de download
+        for tentativa in range(1, 7):  # a rede pode falhar no meio de horas de download
             try:
                 img = processar_bloco(itens, gbox, a.brilho, a.gama)
                 break
             except Exception as e:
-                if tentativa == 3:
-                    raise SystemExit(f"Bloco {i} falhou 3 vezes ({e}). Rode o mesmo comando de novo para retomar.")
-                print(f"  bloco {i}: erro ({e}), tentando de novo em 30 s", flush=True)
-                time.sleep(30)
+                if tentativa == 6:
+                    raise SystemExit(f"Bloco {i} falhou 6 vezes ({e}). Rode o mesmo comando de novo para retomar.")
+                espera = 30 * 2 ** (tentativa - 1)  # 30 s, 1 min, 2 min, 4 min, 8 min
+                print(f"  bloco {i}: erro ({e}), tentando de novo em {espera} s", flush=True)
+                time.sleep(espera)
         if img is not None:
             mosaico[janela] = img
             mosaico.flush()
