@@ -87,7 +87,8 @@
     layer.clearLayers();
     talhoes.forEach(t => {
       const g = L.geoJSON(t.geojson, { style: estiloTalhao }).addTo(layer);
-      g.bindTooltip(t.nome, { permanent: true, direction: 'center', className: 'talhao-label' });
+      // o Leaflet trata texto do tooltip como HTML; o nome pode vir de um KML de terceiros
+      g.bindTooltip(esc(t.nome), { permanent: true, direction: 'center', className: 'talhao-label' });
     });
   }
 
@@ -181,6 +182,7 @@
   // ---------- Desenhar talhão ----------
   const desenho = { ativo: false, pts: [], linha: null, marcas: null };
   $('#btn-desenhar').addEventListener('click', () => {
+    if (desenho.ativo) fimDesenho(); // segundo clique recomeça em vez de empilhar camadas
     desenho.ativo = true; desenho.pts = [];
     desenho.linha = L.polygon([], { ...estiloTalhao, dashArray: '6 6' }).addTo(mapaF);
     desenho.marcas = L.layerGroup().addTo(mapaF);

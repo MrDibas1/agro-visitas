@@ -1,5 +1,5 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos. */
-const VERSAO = 'v10'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v11'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 const TILES = 'tiles-v1';
 const ARQUIVOS = [
@@ -13,6 +13,15 @@ const ARQUIVOS = [
   'https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js'
 ];
 const eTile = url => url.hostname === 'tile.openstreetmap.org' || url.hostname === 'tiles.maps.eox.at';
+
+// Limite do cache de mapas (~50 MB). Cabe o "Baixar mapa offline" (até 2.500 imagens) com folga.
+// O cache guarda em ordem de uso: cada imagem usada é regravada no fim, e as menos usadas saem primeiro.
+const LIMITE_TILES = 3000;
+let gravacoes = 0;
+async function apararTiles(c) {
+  const ks = await c.keys();
+  if (ks.length > LIMITE_TILES) await Promise.all(ks.slice(0, ks.length - LIMITE_TILES).map(k => c.delete(k)));
+}
 
 self.addEventListener('install', e => {
   // cache: 'reload' ignora o cache HTTP do navegador; sem isso a versão nova pode ser preenchida com arquivos antigos
@@ -33,10 +42,10 @@ self.addEventListener('fetch', e => {
   if (eTile(url)) {
     e.respondWith(caches.open(TILES).then(async c => {
       const hit = await c.match(e.request.url);
-      if (hit) return hit;
+      if (hit) { e.waitUntil(c.put(e.request.url, hit.clone())); return hit; } // regrava no fim: marca como usada
       try {
         const r = await fetch(e.request.url, { mode: 'cors' });
-        if (r.ok) c.put(e.request.url, r.clone());
+        if (r.ok) e.waitUntil(c.put(e.request.url, r.clone()).then(() => { if (++gravacoes % 50 === 0) return apararTiles(c); }));
         return r;
       } catch (err) {
         return new Response('', { status: 504 });
