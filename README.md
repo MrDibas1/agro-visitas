@@ -33,7 +33,7 @@ GPS, câmera e instalação como app exigem **HTTPS**. O caminho mais simples é
 
 O app está publicado como Worker de arquivos estáticos na Cloudflare: https://agro-visitas.kauemoreiraalternativo.workers.dev
 
-Para publicar de novo (precisa do `wrangler` logado): `bash tools/publicar.sh`. O script junta o app com as imagens de satélite e recusa publicar se os arquivos do app mudaram sem aumentar `VERSAO` em `sw.js`.
+Para publicar de novo (precisa do `wrangler` logado): `bash tools/publicar.sh`. O script junta o app com as imagens de satélite e recusa publicar se algum arquivo do app difere do que está no ar e `VERSAO` em `sw.js` não mudou.
 
 No celular, abra o link e use "Adicionar à tela inicial".
 

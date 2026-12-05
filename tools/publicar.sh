@@ -11,11 +11,18 @@ cd "$(dirname "$0")/.."
 SAT="${1:-tools/mosaico/saida/completo/sat}"
 [ -f "$SAT/info.json" ] || { echo "Mosaico não encontrado em $SAT (rode tools/mosaico/mosaico.py antes)"; exit 1; }
 
-# lembrete do README: sem aumentar VERSAO, quem já instalou continua com a versão antiga
-if ! git diff --quiet HEAD -- index.html styles.css app.js mapimage.js relatorio.js; then
-  if git diff --quiet HEAD -- sw.js; then
-    echo "Arquivos do app mudaram mas sw.js não: aumente VERSAO em sw.js antes de publicar."; exit 1
-  fi
+# Sem aumentar VERSAO, quem já instalou continua com a versão antiga (README).
+# Compara com o que está NO AR: se algum arquivo do app mudou e VERSAO é a mesma, recusa.
+URL="https://agro-visitas.kauemoreiraalternativo.workers.dev"
+versao() { grep -o "const VERSAO = '[^']*'" | head -1; }
+NO_AR="$(curl -fsS "$URL/sw.js" | versao || true)"
+LOCAL="$(versao < sw.js)"
+if [ -n "$NO_AR" ] && [ "$NO_AR" = "$LOCAL" ]; then
+  for f in index.html styles.css app.js mapimage.js relatorio.js manifest.webmanifest; do
+    if ! curl -fsS "$URL/$f" | cmp -s - "$f"; then
+      echo "$f mudou desde a última publicação, mas VERSAO em sw.js continua $LOCAL. Aumente VERSAO antes de publicar."; exit 1
+    fi
+  done
 fi
 
 DIST="$(mktemp -d)"
