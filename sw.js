@@ -1,5 +1,5 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos. */
-const VERSAO = 'v6'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v10'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 const TILES = 'tiles-v1';
 const ARQUIVOS = [
@@ -15,7 +15,8 @@ const ARQUIVOS = [
 const eTile = url => url.hostname === 'tile.openstreetmap.org' || url.hostname === 'tiles.maps.eox.at';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  // cache: 'reload' ignora o cache HTTP do navegador; sem isso a versão nova pode ser preenchida com arquivos antigos
+  e.waitUntil(caches.open(APP).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

@@ -79,15 +79,18 @@
     if (talhoes.length) {
       const linhas = [[th('Talhão'), th('Cultura'), th('Área (ha)'), th('Alta'), th('Média'), th('Baixa'), th('Total'), th('Visita anterior')]];
       const grupos = [...talhoes.map(t => t.id), null];
+      // ocorrência de talhão que foi excluído conta como "fora dos talhões", igual ao detalhe mais abaixo
+      const grupoDe = o => talhoes.some(t => t.id === o.talhaoId) ? o.talhaoId : null;
       grupos.forEach(id => {
-        const doT = ocNum.filter(o => (o.talhaoId || null) === id);
+        const doT = ocNum.filter(o => grupoDe(o) === id);
         if (id === null && !doT.length) return;
         const t = talhoes.find(x => x.id === id) || {};
-        const ant = anteriores ? anteriores.filter(o => (o.talhaoId || null) === id).length : null;
+        const ant = anteriores ? anteriores.filter(o => grupoDe(o) === id).length : null;
         let comp = '—';
         if (ant !== null) {
           const dif = doT.length - ant;
-          comp = { text: `${ant}  (${dif > 0 ? '+' + dif : dif})`, color: dif > 0 ? COR.alta : dif < 0 ? COR.baixa : '#444' };
+          // texto simples: a fonte padrão do pdfmake (Roboto) não tem o glifo de seta
+          comp = { text: `${ant} para ${doT.length}`, color: dif > 0 ? COR.alta : dif < 0 ? COR.baixa : '#444' };
         }
         linhas.push([
           id === null ? 'Fora dos talhões' : t.nome, t.cultura || '—', t.areaHa ? t.areaHa.toFixed(1) : '—',
@@ -124,22 +127,29 @@
       content.push({ stack: bloco, unbreakable: (o.fotos || []).length <= 2, margin: [0, 0, 0, 6] });
     });
 
+    // Observações, recomendações e assinaturas.
+    // As assinaturas vão no mesmo bloco indivisível da última seção curta, para nunca ficarem sozinhas numa página.
+    const secoes = [];
     if (visita.observacoes) {
-      content.push({ stack: [{ text: 'Observações gerais', style: 'h2' }, { text: visita.observacoes, margin: [0, 2, 0, 12] }], unbreakable: visita.observacoes.length < 1500 });
+      secoes.push({ stack: [{ text: 'Observações gerais', style: 'h2' }, { text: visita.observacoes, margin: [0, 2, 0, 12] }], curta: visita.observacoes.length < 1500 });
     }
     if (visita.recomendacoes) {
       const recs = visita.recomendacoes.split('\n').map(s => s.trim()).filter(Boolean);
-      content.push({ stack: [{ text: 'Recomendações técnicas', style: 'h2' }, { ul: recs, margin: [0, 2, 0, 12] }], unbreakable: recs.length <= 15 });
+      secoes.push({ stack: [{ text: 'Recomendações técnicas', style: 'h2' }, { ul: recs, margin: [0, 2, 0, 12] }], curta: recs.length <= 15 });
     }
-
-    // Assinaturas
-    content.push({
-      unbreakable: true, margin: [0, 24, 0, 0],
+    const assinaturas = {
+      margin: [0, 24, 0, 0],
       columns: [
         { stack: [visita.assinatura ? { image: visita.assinatura, fit: [200, 60], alignment: 'center' } : espacoAssinatura(), linha(), { text: fazenda.produtor, alignment: 'center' }, { text: 'Produtor', alignment: 'center', fontSize: 8.5, color: '#666' }] },
         { stack: [espacoAssinatura(), linha(), { text: ajustes.nome || 'Engenheiro Agrônomo', alignment: 'center' }, { text: ajustes.crea ? 'CREA ' + ajustes.crea : 'Responsável técnico', alignment: 'center', fontSize: 8.5, color: '#666' }] }
       ], columnGap: 40
+    };
+    const ultima = secoes.at(-1);
+    secoes.forEach(s => {
+      if (s === ultima && s.curta) content.push({ stack: [...s.stack, assinaturas], unbreakable: true });
+      else content.push({ stack: s.stack, unbreakable: s.curta });
     });
+    if (!ultima || !ultima.curta) content.push({ ...assinaturas, unbreakable: true });
 
     const dd = {
       pageSize: 'A4', pageMargins: [40, 40, 40, 50], content,
