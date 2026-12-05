@@ -1,5 +1,5 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos. */
-const VERSAO = 'v12'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v13'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 const TILES = 'tiles-v1';
 // bibliotecas ficam em vendor/ (mesmo site): CDN externo pode estar bloqueado na rede do celular
@@ -11,7 +11,8 @@ const ARQUIVOS = [
   'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png', 'vendor/leaflet/images/marker-shadow.png',
   'vendor/dexie.min.js', 'vendor/turf.min.js', 'vendor/pdfmake.min.js', 'vendor/vfs_fonts.js'
 ];
-const eTile = url => url.hostname === 'tile.openstreetmap.org' || url.hostname === 'tiles.maps.eox.at';
+// mapas: OpenStreetMap e o satélite próprio (/sat/ no mesmo site), todos no cache de mapas com limite de tamanho
+const eTile = url => url.hostname === 'tile.openstreetmap.org' || (url.origin === self.location.origin && url.pathname.includes('/sat/'));
 
 // Limite do cache de mapas (~50 MB). Cabe o "Baixar mapa offline" (até 2.500 imagens) com folga.
 // O cache guarda em ordem de uso: cada imagem usada é regravada no fim, e as menos usadas saem primeiro.

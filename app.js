@@ -64,9 +64,11 @@
 
   // ---------- Camadas de mapa (open source / dados abertos) ----------
   function camadas() {
-    const sat = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg', {
-      maxNativeZoom: 15, maxZoom: 19, crossOrigin: true,
-      attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless 2020</a> by EOX (CC BY-NC-SA 4.0)'
+    // mosaico próprio do Sentinel-2 (seca de 2026), hospedado no mesmo site: ver tools/mosaico/
+    // z14 = 10 m/pixel, resolução nativa do Sentinel-2; acima disso o Leaflet amplia. Abaixo de z8 não há imagens.
+    const sat = L.tileLayer('sat/{z}/{x}/{y}.jpg', {
+      minNativeZoom: 8, maxNativeZoom: 14, maxZoom: 19,
+      attribution: 'Contains modified <a href="https://dataspace.copernicus.eu">Copernicus Sentinel</a> data 2026'
     });
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, crossOrigin: true, attribution: '© OpenStreetMap'
@@ -293,7 +295,8 @@
       const [x0, y0] = tile(b.getNorth(), b.getWest(), z), [x1, y1] = tile(b.getSouth(), b.getEast(), z);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
         urls.push(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
-        if (z <= 15) urls.push(`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`);
+        // satélite próprio só vai até z14 (acima disso o mapa amplia o z14); URL absoluta = mesma chave do cache
+        if (z <= 14) urls.push(new URL(`sat/${z}/${x}/${y}.jpg`, location.href).href);
       }
     }
     if (urls.length > 2500) return toast('Área grande demais. Aproxime o mapa na fazenda e tente de novo.', 4000);

@@ -25,12 +25,15 @@ python3 -m http.server 8080
 
 Abra `http://localhost:3000` (ou 8080). Em **Ajustes**, clique em **Carregar dados de exemplo** e depois em **PDF** numa visita para ver o relatório.
 
+O satélite vem da pasta `sat/`, que não fica no git (é gerada, ver *Mosaico de satélite* abaixo). Para ver o satélite localmente, copie a saída do mosaico para `sat/` na raiz do app.
+
 ## Testar no celular
 
 GPS, câmera e instalação como app exigem **HTTPS**. O caminho mais simples é publicar a pasta como site estático:
 
-- **Cloudflare Pages**: arrastar a pasta em *Workers & Pages → Create → Pages → Upload assets*.
-- **Vercel**: `npx vercel` dentro da pasta.
+O app está publicado como Worker de arquivos estáticos na Cloudflare: https://agro-visitas.kauemoreiraalternativo.workers.dev
+
+Para publicar de novo (precisa do `wrangler` logado): `bash tools/publicar.sh`. O script junta o app com as imagens de satélite e recusa publicar se os arquivos do app mudaram sem aumentar `VERSAO` em `sw.js`.
 
 No celular, abra o link e use "Adicionar à tela inicial".
 
@@ -44,6 +47,9 @@ No celular, abra o link e use "Adicionar à tela inicial".
 | `mapimage.js` | Gera a imagem estática do mapa para o PDF |
 | `relatorio.js` | Monta o PDF com pdfmake |
 | `sw.js` | Service worker (offline e cache de mapas) |
+| `vendor/` | Bibliotecas (Leaflet, Dexie, Turf, pdfmake) |
+| `tools/mosaico/` | Gera o mosaico de satélite próprio |
+| `tools/publicar.sh` | Publica na Cloudflare |
 | `manifest.webmanifest`, `icons/` | Instalação como app |
 
 Modelo de dados (Dexie): `fazendas` → `talhoes` → `visitas` → `ocorrencias`, mais `kv` para os ajustes.
@@ -54,12 +60,32 @@ Leaflet 1.9.4 · Dexie 4.0.8 · Turf 7.1.0 · pdfmake 0.2.10, hospedadas junto c
 
 Se algum erro de JavaScript acontecer, um aviso vermelho aparece no topo da tela com a mensagem, já que no celular não há console.
 
-Mapas: OpenStreetMap e Sentinel-2 cloudless 2020 (EOX).
+Mapas: satélite próprio (mosaico Sentinel-2, ver abaixo) e OpenStreetMap (servidor público).
+
+## Mosaico de satélite (próprio, auto-hospedado)
+
+`tools/mosaico/mosaico.py` gera as imagens de satélite do app a partir do Sentinel-2 (programa Copernicus):
+
+- Busca cenas no catálogo público da AWS (Earth Search, coleção `sentinel-2-c1-l2a`, sem conta).
+- Usa as mesmas datas em toda a área (as mais limpas da seca), remove nuvem e sombra pixel a pixel (camada SCL) e tira a mediana.
+- Grava `sat/{z}/{x}/{y}.jpg` do zoom 8 ao 14 (10 m/pixel = resolução nativa do Sentinel-2; o app amplia nos zooms maiores) e `sat/info.json` com área, datas e cenas usadas.
+- Área atual: raio de 80 km em volta de Nova Mutum, seca de 2026 (julho–agosto). Fora dessa área o satélite fica em branco.
+
+```bash
+cd tools/mosaico
+python -m venv .venv && .venv/Scripts/python -m pip install pystac-client odc-stac numpy pillow dask
+.venv/Scripts/python mosaico.py --raio-km 10 --saida saida/amostra     # amostra (~4 min)
+.venv/Scripts/python mosaico.py --raio-km 80 --saida saida/completo    # área inteira (2–3 h com internet de ~1 MB/s)
+```
+
+Se o processamento parar no meio (queda de internet), rode o mesmo comando de novo: ele retoma de onde parou. Para atualizar a imagem (ex.: nova safra), mude `--inicio`/`--fim` e publique de novo.
+
+**Licença:** dados Copernicus Sentinel são livres, inclusive para uso comercial, desde que o mapa traga o crédito *"Contains modified Copernicus Sentinel data 2026"* (já está no mapa e no PDF). Ao gerar com outro ano, atualize o texto em `app.js` e `mapimage.js`.
 
 ## Pontos de atenção
 
-- **Licença do satélite**: o mosaico Sentinel-2 cloudless 2020 da EOX é CC BY-NC-SA 4.0 (uso **não comercial**). Serve para o protótipo; para produção, troque por uma fonte com licença adequada.
-- **Tiles do OpenStreetMap**: o servidor público tem política de uso justo; o "Baixar mapa offline" é limitado a 2.500 imagens por vez. Em produção, considere hospedar os mapas (PMTiles).
+- **Tiles do OpenStreetMap**: ainda vêm do servidor público, que tem política de uso justo; o "Baixar mapa offline" é limitado a 2.500 imagens por vez. Se o uso crescer, hospede também o mapa de ruas.
+- **Limite de arquivos**: o plano gratuito do Workers aceita 20.000 arquivos por versão. O mosaico de 80 km usa ~6.000; uma área muito maior precisa do plano pago ou do R2 (PMTiles).
 - **iPhone**: o Safari pode apagar dados de sites pouco usados. Instalar na tela inicial reduz o risco; exporte backups.
 - **Atualizações**: o service worker serve o app do cache. A cada mudança nos arquivos, aumente `VERSAO` em `sw.js`; senão quem já instalou continua com a versão antiga. A versão nova entra na segunda abertura do app.
 - O `window.__debug` em `app.js` existe só para testes automatizados; pode ser removido.

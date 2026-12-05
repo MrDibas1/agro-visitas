@@ -4,10 +4,11 @@
 (function () {
   const TILE = 256;
   const FONTES = {
-    satelite: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`,
+    // mosaico próprio do Sentinel-2, hospedado no mesmo site (gerado por tools/mosaico/mosaico.py)
+    satelite: (z, x, y) => `sat/${z}/${x}/${y}.jpg`,
     osm: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
   };
-  const MAXZ = { satelite: 15, osm: 18 };
+  const MAXZ = { satelite: 14, osm: 18 }; // Sentinel-2 tem 10 m/pixel: z14 é o zoom nativo
   const COR = { baixa: '#3f9b4a', media: '#e0a100', alta: '#d0412f' };
 
   function proj(lat, lng, z) {
@@ -67,7 +68,7 @@
     const borda = (i, o) => Math.round(i * TILE * k - o);
     if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 64) {
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-        // timeout folgado: o navegador enfileira os pedidos e a EOX leva ~1 s por tile
+        // timeout folgado: o navegador enfileira os pedidos e a rede no campo pode ser lenta
         jobs.push(carregarImg(FONTES[fonte](zt, x, y), 20000).then(img => {
           if (!img) return;
           carregados++;
@@ -124,7 +125,7 @@
     g.font = '11px sans-serif'; g.textAlign = 'right'; g.textBaseline = 'bottom';
     g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(W - 330, H - 18, 330, 18);
     g.fillStyle = '#333';
-    g.fillText(fonte === 'satelite' ? 'Sentinel-2 cloudless 2020 by EOX (CC BY-NC-SA 4.0)' : '© OpenStreetMap contributors', W - 6, H - 3);
+    g.fillText(fonte === 'satelite' ? 'Contains modified Copernicus Sentinel data 2026' : '© OpenStreetMap contributors', W - 6, H - 3);
 
     try { return { dataUrl: cv.toDataURL('image/jpeg', 0.86), temTiles, faltaramTiles }; }
     catch (err) { return null; }
