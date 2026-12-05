@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4a2c">
+  <title>Visita Técnica</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="btn-voltar" hidden aria-label="Voltar">‹</button>
+    <h1 id="titulo">Visita Técnica</h1>
+    <span class="net" id="net">online</span>
+  </header>
+
+  <main>
+    <!-- LISTA DE FAZENDAS -->
+    <section class="view" id="view-fazendas">
+      <div class="pad">
+        <div class="row-between">
+          <h2>Fazendas</h2>
+          <button class="btn primary" id="btn-nova-fazenda">+ Nova fazenda</button>
+        </div>
+        <ul class="cards" id="lista-fazendas"></ul>
+        <p class="vazio" id="fazendas-vazio">Nenhuma fazenda ainda. Cadastre a primeira para começar.</p>
+      </div>
+    </section>
+
+    <!-- DETALHE DA FAZENDA -->
+    <section class="view" id="view-fazenda" hidden>
+      <div class="map-wrap"><div id="map-fazenda" class="map"></div>
+        <div class="draw-bar" id="draw-bar" hidden>
+          <span id="draw-info">Toque no mapa para marcar os vértices</span>
+          <button class="btn small" id="draw-undo">Desfazer</button>
+          <button class="btn small" id="draw-cancel">Cancelar</button>
+          <button class="btn small primary" id="draw-ok">Concluir</button>
+        </div>
+      </div>
+      <div class="pad">
+        <div class="fazenda-head">
+          <div><h2 id="faz-nome"></h2><p class="muted" id="faz-sub"></p></div>
+          <button class="btn ghost small" id="btn-editar-fazenda">Editar</button>
+        </div>
+        <button class="btn primary wide big" id="btn-nova-visita">Iniciar visita</button>
+        <div class="acoes">
+          <button class="btn" id="btn-desenhar">Desenhar talhão</button>
+          <label class="btn">Importar KML / GeoJSON<input type="file" id="inp-kml" accept=".kml,.geojson,.json,application/vnd.google-earth.kml+xml" hidden></label>
+          <button class="btn" id="btn-offline">Baixar mapa offline</button>
+        </div>
+        <p class="muted small" id="offline-status"></p>
+        <h3>Talhões</h3>
+        <ul class="lista" id="lista-talhoes"></ul>
+        <h3>Visitas</h3>
+        <ul class="lista" id="lista-visitas"></ul>
+      </div>
+    </section>
+
+    <!-- VISITA EM ANDAMENTO -->
+    <section class="view" id="view-visita" hidden>
+      <div class="map-wrap full"><div id="map-visita" class="map"></div>
+        <div class="hud">
+          <span id="hud-gps">GPS: aguardando…</span>
+          <span id="hud-trilha">0 m percorridos</span>
+          <span id="hud-ocor">0 ocorrências</span>
+        </div>
+        <div class="fab-row">
+          <button class="btn big danger-soft" id="btn-finalizar">Finalizar</button>
+          <button class="btn big primary" id="btn-ocorrencia">+ Ocorrência</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section class="view" id="view-ajustes" hidden>
+      <div class="pad">
+        <h2>Ajustes</h2>
+        <form id="form-ajustes" class="form">
+          <label>Seu nome<input name="nome" autocomplete="name"></label>
+          <label>CREA<input name="crea"></label>
+          <label>Telefone / WhatsApp<input name="telefone" inputmode="tel"></label>
+          <label>Logo (aparece no PDF)<input type="file" name="logo" accept="image/png,image/jpeg"></label>
+          <img id="logo-preview" alt="" hidden>
+          <label class="check"><input type="checkbox" name="modoTeste"> Modo teste: posição pelo toque no mapa (para testar sem sair do escritório)</label>
+          <button class="btn primary">Salvar ajustes</button>
+        </form>
+        <h3>Backup</h3>
+        <div class="acoes">
+          <button class="btn" id="btn-exportar">Exportar backup (.json)</button>
+          <label class="btn">Importar backup<input type="file" id="inp-backup" accept=".json" hidden></label>
+          <button class="btn" id="btn-demo">Carregar dados de exemplo</button>
+        </div>
+        <p class="muted small">Os dados ficam guardados neste aparelho. Exporte um backup de vez em quando.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="fazendas" class="on">Fazendas</button>
+    <button data-tab="ajustes">Ajustes</button>
+  </nav>
+
+  <!-- DIALOGS -->
+  <dialog id="dlg-fazenda" class="sheet">
+    <form method="dialog" class="form" id="form-fazenda">
+      <h3>Fazenda</h3>
+      <label>Produtor<input name="produtor" required></label>
+      <label>Nome da fazenda<input name="nome" required></label>
+      <label>Município<input name="municipio" placeholder="Ex.: Nova Mutum - MT"></label>
+      <div class="row-end"><button value="cancel" class="btn ghost" formnovalidate>Cancelar</button><button value="ok" class="btn primary">Salvar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-talhao" class="sheet">
+    <form method="dialog" class="form" id="form-talhao">
+      <h3>Talhão</h3>
+      <p class="muted" id="talhao-area"></p>
+      <label>Nome<input name="nome" required placeholder="Ex.: Talhão 03"></label>
+      <label>Cultura / safra<input name="cultura" placeholder="Ex.: Soja 25/26"></label>
+      <div class="row-end"><button value="cancel" class="btn ghost" formnovalidate>Cancelar</button><button value="ok" class="btn primary">Salvar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-ocorrencia" class="sheet">
+    <form method="dialog" class="form" id="form-ocorrencia">
+      <h3>Nova ocorrência</h3>
+      <p class="muted small" id="ocor-pos"></p>
+      <fieldset class="chips" id="chips-tipo"><legend>Tipo</legend></fieldset>
+      <fieldset class="chips sev" id="chips-sev"><legend>Gravidade</legend></fieldset>
+      <label>Descrição<textarea name="descricao" rows="3" placeholder="O que foi observado, estádio, nível de infestação…"></textarea></label>
+      <label class="btn wide">Adicionar fotos<input type="file" id="inp-fotos" accept="image/*" capture="environment" multiple hidden></label>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="row-end"><button value="cancel" class="btn ghost" formnovalidate>Cancelar</button><button value="ok" class="btn primary">Salvar ocorrência</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-finalizar" class="sheet">
+    <form method="dialog" class="form" id="form-finalizar">
+      <h3>Finalizar visita</h3>
+      <label>Observações gerais<textarea name="observacoes" rows="3"></textarea></label>
+      <label>Recomendações técnicas<textarea name="recomendacoes" rows="4" placeholder="Uma por linha"></textarea></label>
+      <div><span class="label">Assinatura do produtor</span>
+        <canvas id="assinatura" width="600" height="200"></canvas>
+        <button type="button" class="btn small ghost" id="btn-limpar-ass">Limpar assinatura</button>
+      </div>
+      <div class="row-end"><button value="cancel" class="btn ghost" formnovalidate>Voltar</button><button value="ok" class="btn primary">Concluir e gerar PDF</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dexie@4.0.8/dist/dexie.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.1.0/turf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/pdfmake.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.10/build/vfs_fonts.js"></script>
+  <script src="mapimage.js"></script>
+  <script src="relatorio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
