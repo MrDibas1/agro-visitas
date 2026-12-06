@@ -639,7 +639,7 @@
       const ant = (await db.visitas.where('fazendaId').equals(fazenda.id).toArray())
         .filter(v => v.status === 'concluida' && v.inicio < visita.inicio).sort((a, b) => b.inicio - a.inicio)[0];
       const anteriores = ant ? await db.ocorrencias.where('visitaId').equals(ant.id).toArray() : null;
-      const { pdf, nomeArq, mapaIncompleto } = await relatorio.gerarRelatorio({ ajustes, fazenda, talhoes, visita, ocorrencias, anteriores });
+      const { pdf, nomeArq, mapaIncompleto } = await relatorio.gerarRelatorio({ ajustes, fazenda, talhoes, visita, ocorrencias, anteriores, dataAnterior: ant ? ant.inicio : null });
       const blob = await relatorio.pdfParaBlob(pdf);
       const file = new File([blob], nomeArq, { type: 'application/pdf' });
       const aviso = mapaIncompleto ? ' (sem internet: parte do satélite não carregou)' : '';

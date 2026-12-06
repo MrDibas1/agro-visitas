@@ -1,5 +1,5 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos. */
-const VERSAO = 'v14'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v15'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 const TILES = 'tiles-v1';
 // bibliotecas ficam em vendor/ (mesmo site): CDN externo pode estar bloqueado na rede do celular
