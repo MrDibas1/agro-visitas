@@ -5,11 +5,11 @@
 # numa pasta temporária e envia com o wrangler (precisa estar logado: `wrangler login`).
 #
 # Uso (na pasta agro-visitas):  bash tools/publicar.sh [pasta-do-mosaico]
-#   pasta-do-mosaico: padrão tools/mosaico/saida/completo/sat
+#   pasta-do-mosaico: padrão tools/mosaico/saida/municipios/sat
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SAT="${1:-tools/mosaico/saida/completo/sat}"
+SAT="${1:-tools/mosaico/saida/municipios/sat}"
 [ -f "$SAT/info.json" ] || { echo "Mosaico não encontrado em $SAT (rode tools/mosaico/mosaico.py antes)"; exit 1; }
 
 # Sem aumentar VERSAO, quem já instalou continua com a versão antiga (README).

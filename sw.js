@@ -1,8 +1,10 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos.
    © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados. */
-const VERSAO = 'v16'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v17'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
-const TILES = 'tiles-v1';
+// aumente também ao publicar um mosaico novo em sat/: os tiles ficam no cache para sempre e
+// misturariam o mosaico antigo com o novo (o cache antigo é apagado ao ativar; o mapa offline precisa ser baixado de novo)
+const TILES = 'tiles-v2';
 // bibliotecas ficam em vendor/ (mesmo site): CDN externo pode estar bloqueado na rede do celular
 const ARQUIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'mapimage.js', 'relatorio.js', 'manifest.webmanifest',

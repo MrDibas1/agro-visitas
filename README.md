@@ -72,13 +72,13 @@ Mapas: satélite próprio (mosaico Sentinel-2, ver abaixo) e OpenStreetMap (serv
 - Busca cenas no catálogo público da AWS (Earth Search, coleção `sentinel-2-c1-l2a`, sem conta).
 - Usa as mesmas datas em toda a área (as mais limpas da seca), remove nuvem e sombra pixel a pixel (camada SCL) e tira a mediana.
 - Grava `sat/{z}/{x}/{y}.jpg` do zoom 8 ao 14 (10 m/pixel = resolução nativa do Sentinel-2; o app amplia nos zooms maiores) e `sat/info.json` com área, datas e cenas usadas.
-- Área atual: raio de 80 km em volta de Nova Mutum, seca de 2026 (julho–agosto). Fora dessa área o satélite fica em branco.
+- Área atual: os municípios de Nova Mutum, Nobres, Santa Rita do Trivelato e Nova Maringá (limites do IBGE em `tools/mosaico/limites/`, com folga de 2 km), seca de 2026 (julho–agosto). Fora dessa área o satélite fica em branco. Também grava `sat/cobertura.geojson` com a área coberta.
 
 ```bash
 cd tools/mosaico
-python -m venv .venv && .venv/Scripts/python -m pip install pystac-client odc-stac numpy pillow dask
+python -m venv .venv && .venv/Scripts/python -m pip install pystac-client odc-stac numpy pillow dask shapely
 .venv/Scripts/python mosaico.py --raio-km 10 --saida saida/amostra     # amostra (~4 min)
-.venv/Scripts/python mosaico.py --raio-km 80 --saida saida/completo    # área inteira (2–3 h com internet de ~1 MB/s)
+.venv/Scripts/python mosaico.py --limites limites/nova-mutum.geojson limites/nobres.geojson \n    limites/santa-rita-do-trivelato.geojson limites/nova-maringa.geojson --saida saida/municipios   # os 4 municípios (~3,5 h com internet de ~1 MB/s)
 ```
 
 Se o processamento parar no meio (queda de internet), rode o mesmo comando de novo: ele retoma de onde parou. Para atualizar a imagem (ex.: nova safra), mude `--inicio`/`--fim` e publique de novo.
@@ -88,8 +88,9 @@ Se o processamento parar no meio (queda de internet), rode o mesmo comando de no
 ## Pontos de atenção
 
 - **Tiles do OpenStreetMap**: ainda vêm do servidor público, que tem política de uso justo; o "Baixar mapa offline" é limitado a 2.500 imagens por vez. Se o uso crescer, hospede também o mapa de ruas.
-- **Limite de arquivos**: o plano gratuito do Workers aceita 20.000 arquivos por versão. O mosaico de 80 km usa ~6.000; uma área muito maior precisa do plano pago ou do R2 (PMTiles).
+- **Limite de arquivos**: o plano gratuito do Workers aceita 20.000 arquivos por versão. O mosaico dos 4 municípios usa ~8.600 (mais ~70 arquivos do app); uma área muito maior precisa do plano pago ou do R2 (PMTiles).
 - **iPhone**: o Safari pode apagar dados de sites pouco usados. Instalar na tela inicial reduz o risco; exporte backups.
+- **Mosaico novo**: ao publicar outro `sat/`, aumente também `TILES` em `sw.js` (ex.: `tiles-v2` → `tiles-v3`); senão o celular mistura imagens antigas e novas. O mapa offline baixado antes precisa ser baixado de novo.
 - **Atualizações**: o service worker serve o app do cache. A cada mudança nos arquivos, aumente `VERSAO` em `sw.js`; senão quem já instalou continua com a versão antiga. A versão nova entra na segunda abertura do app.
 - O `window.__debug` em `app.js` existe só para testes automatizados; pode ser removido.
 
