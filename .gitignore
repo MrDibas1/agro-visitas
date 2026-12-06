@@ -4,3 +4,4 @@ tools/mosaico/.venv/
 tools/mosaico/.pip-cache/
 tools/mosaico/saida/
 sat/
+.wrangler/

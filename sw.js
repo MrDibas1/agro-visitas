@@ -1,5 +1,5 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos. */
-const VERSAO = 'v13'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v14'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 const TILES = 'tiles-v1';
 // bibliotecas ficam em vendor/ (mesmo site): CDN externo pode estar bloqueado na rede do celular
@@ -9,7 +9,8 @@ const ARQUIVOS = [
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
   'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png', 'vendor/leaflet/images/marker-shadow.png',
-  'vendor/dexie.min.js', 'vendor/turf.min.js', 'vendor/pdfmake.min.js', 'vendor/vfs_fonts.js'
+  'vendor/dexie.min.js', 'vendor/turf.min.js', 'vendor/pdfmake.min.js', 'vendor/vfs_fonts.js',
+  'vendor/fonts/manrope-latin.woff2'
 ];
 // mapas: OpenStreetMap e o satélite próprio (/sat/ no mesmo site), todos no cache de mapas com limite de tamanho
 const eTile = url => url.hostname === 'tile.openstreetmap.org' || (url.origin === self.location.origin && url.pathname.includes('/sat/'));

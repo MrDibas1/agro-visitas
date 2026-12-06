@@ -16,7 +16,6 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtData = d => new Date(d).toLocaleDateString('pt-BR');
-  const fmtHora = d => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
   let ajustes = {};
   const st = { fazenda: null, visita: null, view: 'fazendas' };
@@ -36,26 +35,47 @@
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on', 'acao'), ms);
   }
 
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const fmtHa = ha => ha >= 100 ? Math.round(ha).toLocaleString('pt-BR') : ha.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  function fmtDur(ms) {
+    const min = Math.max(0, Math.round(ms / 60000));
+    return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+  }
+  // "hoje", "ontem", "há 9 dias" ou a data
+  function quando(ts) {
+    const dia = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+    const n = Math.round((dia(Date.now()) - dia(ts)) / 864e5);
+    return n <= 0 ? 'Hoje' : n === 1 ? 'Ontem' : n < 60 ? `Há ${n} dias` : fmtData(ts);
+  }
+  const ORDEM_SEV = { alta: 3, media: 2, baixa: 1 };
+  const NOME_SEV = { alta: 'alta', media: 'média', baixa: 'baixa' };
+  const contarSev = ocs => ['alta', 'media', 'baixa'].map(k => [k, ocs.filter(o => o.gravidade === k).length]).filter(([, n]) => n);
+  const ic = nome => `<svg class="ic"><use href="#i-${nome}"/></svg>`;
+
   // ---------- Navegação ----------
-  function mostrar(view, titulo) {
+  function mostrar(view) {
     document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
     st.view = view;
-    $('#titulo').textContent = titulo || 'Visita Técnica';
-    $('#btn-voltar').hidden = !['fazenda', 'visita'].includes(view);
     document.body.classList.toggle('em-visita', view === 'visita');
-    document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === (view === 'fazenda' ? 'fazendas' : view)));
-    $('main').scrollTop = 0;
+    document.body.classList.toggle('na-fazenda', view === 'fazenda');
+    document.querySelectorAll('.tabbar button').forEach(b => {
+      const on = b.dataset.tab === view;
+      b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    scrollTo(0, 0);
   }
   document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.tab === 'fazendas') abrirLista(); else mostrar('ajustes', 'Ajustes');
+    if (b.dataset.tab === 'fazendas') abrirLista(); else mostrar('ajustes');
   }));
-  $('#btn-voltar').addEventListener('click', () => {
+  document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', () => {
     if (st.view === 'visita') sairDaVisita(); else abrirLista();
-  });
+  }));
 
   // ---------- Online / offline ----------
   function atualizarRede() {
-    const n = $('#net'); n.textContent = navigator.onLine ? 'online' : 'offline'; n.classList.toggle('off', !navigator.onLine);
+    document.querySelectorAll('.net').forEach(n => { n.textContent = navigator.onLine ? 'Online' : 'Offline'; n.classList.toggle('off', !navigator.onLine); });
+    $('#hud-offline').hidden = navigator.onLine;
   }
   addEventListener('online', atualizarRede); addEventListener('offline', atualizarRede); atualizarRede();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -75,40 +95,99 @@
     });
     return { sat, osm };
   }
+  // sem botões de zoom (no celular é com dois dedos); camada trocada pelo botão redondo [data-camada]
   function novoMapa(el) {
     const { sat, osm } = camadas();
-    const m = L.map(el, { zoomControl: true, layers: [sat] }).setView([-13.83, -56.08], 11);
-    L.control.layers({ 'Satélite (Sentinel-2)': sat, 'Mapa (OpenStreetMap)': osm }, null, { position: 'topright' }).addTo(m);
+    const m = L.map(el, { zoomControl: false, layers: [sat] }).setView([-13.83, -56.08], 11);
+    m.trocarCamada = () => {
+      const paraRuas = m.hasLayer(sat);
+      m.removeLayer(paraRuas ? sat : osm); m.addLayer(paraRuas ? osm : sat);
+      toast(paraRuas ? 'Mapa de ruas (OpenStreetMap)' : 'Satélite (Sentinel-2)');
+    };
     return m;
   }
+  document.querySelectorAll('[data-camada]').forEach(b => b.addEventListener('click', () => {
+    const m = st.view === 'visita' ? mapaV : mapaF; if (m) m.trocarCamada();
+  }));
   function pinIcon(n, sev) {
-    return L.divIcon({ className: '', html: `<div class="pin ${sev}"><b>${n}</b></div>`, iconSize: [30, 30], iconAnchor: [15, 30] });
+    return L.divIcon({ className: '', html: `<div class="pin ${sev}">${n}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
   }
-  const estiloTalhao = { color: '#f5e663', weight: 3, fillColor: '#c9e27a', fillOpacity: 0.15 };
+  const estiloTalhao = { color: '#e4f59a', weight: 2.5, fillColor: '#cbe86b', fillOpacity: 0.2 };
   function desenharTalhoes(layer, talhoes) {
     layer.clearLayers();
     talhoes.forEach(t => {
       const g = L.geoJSON(t.geojson, { style: estiloTalhao }).addTo(layer);
       // o Leaflet trata texto do tooltip como HTML; o nome pode vir de um KML de terceiros
-      g.bindTooltip(esc(t.nome), { permanent: true, direction: 'center', className: 'talhao-label' });
+      const sub = [fmtHa(t.areaHa || 0) + ' ha', t.cultura].filter(Boolean).join(' · ');
+      g.bindTooltip(`${esc(t.nome)}<small>${esc(sub)}</small>`, { permanent: true, direction: 'center', className: 'talhao-label' });
     });
+  }
+  // recorte do satélite próprio (z13) centrado na fazenda, para a miniatura da lista
+  function miniatura(talhoes) {
+    if (!talhoes.length) return '';
+    const [w, s, e, n] = turf.bbox(turf.featureCollection(talhoes.map(t => t.geojson)));
+    const lat = (s + n) / 2, lng = (w + e) / 2, z = 13, tam = 256 * 2 ** z, r = lat * Math.PI / 180;
+    const px = (lng + 180) / 360 * tam, py = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * tam;
+    const tx = Math.floor(px / 256), ty = Math.floor(py / 256);
+    const lim = v => Math.max(-(256 - 84), Math.min(0, v)); // janela de 84 px dentro do tile
+    return `background-image:url(sat/${z}/${tx}/${ty}.jpg);background-position:${lim(42 - (px - tx * 256))}px ${lim(42 - (py - ty * 256))}px`;
   }
 
   // ---------- Lista de fazendas ----------
+  // resumo de cada fazenda: área, talhões, visita aberta, última visita e o alerta mais grave dela
+  let resumos = [], filtro = 'todas';
   async function abrirLista() {
     pararGPS();
     st.fazenda = null;
     mostrar('fazendas');
-    const fazendas = await db.fazendas.toArray();
-    const abertas = new Set((await db.visitas.where('status').equals('aberta').toArray()).map(v => v.fazendaId));
+    const [fazendas, talhoes, visitas] = await Promise.all([db.fazendas.toArray(), db.talhoes.toArray(), db.visitas.toArray()]);
+    resumos = await Promise.all(fazendas.map(async f => {
+      const ts = talhoes.filter(t => t.fazendaId === f.id);
+      const vs = visitas.filter(v => v.fazendaId === f.id);
+      const ultima = vs.filter(v => v.status === 'concluida').sort((a, b) => b.inicio - a.inicio)[0];
+      const ocs = ultima ? await db.ocorrencias.where('visitaId').equals(ultima.id).toArray() : [];
+      const pior = ocs.slice().sort((a, b) => (ORDEM_SEV[b.gravidade] || 0) - (ORDEM_SEV[a.gravidade] || 0))[0];
+      return {
+        f, ts, ultima, aberta: vs.some(v => v.status === 'aberta'),
+        ha: ts.reduce((s, t) => s + (t.areaHa || 0), 0),
+        alerta: pior && pior.gravidade === 'alta' ? pior : null,
+        semVisita: !ultima || Date.now() - ultima.inicio > 30 * 864e5
+      };
+    }));
     $('#fazendas-vazio').hidden = fazendas.length > 0;
-    $('#lista-fazendas').innerHTML = fazendas.map(f => `
-      <li data-id="${f.id}"><div><strong>${esc(f.nome)}</strong>
-        <span class="muted">${esc(f.produtor)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</span></div>
-        ${abertas.has(f.id) ? '<span class="pill aberta">visita aberta</span>' : '<span class="seta">›</span>'}</li>`).join('');
+    renderLista();
   }
+  function renderLista() {
+    const q = $('#busca').value.trim().toLowerCase();
+    const passa = { todas: () => true, alerta: r => !!r.alerta, semvisita: r => r.semVisita };
+    $('#filtros').querySelectorAll('button').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.filtro === filtro);
+      b.querySelector('span').textContent = resumos.filter(passa[b.dataset.filtro]).length;
+    });
+    const lista = resumos.filter(passa[filtro])
+      .filter(r => !q || [r.f.nome, r.f.produtor, r.f.municipio].join(' ').toLowerCase().includes(q));
+    $('#lista-fazendas').innerHTML = lista.map(({ f, ts, ha, ultima, aberta, alerta }) => {
+      const etqs = [];
+      if (ts.length) etqs.push(`<span class="etq">${fmtHa(ha)} ha · ${plural(ts.length, 'talhão', 'talhões')}</span>`);
+      if (aberta) etqs.push('<span class="etq aviso">Visita em andamento</span>');
+      if (alerta) etqs.push(`<span class="etq alta">${esc(alerta.tipo)} · alta</span>`);
+      else if (ultima) etqs.push(`<span class="etq">Visita ${quando(ultima.inicio).toLowerCase()}</span>`);
+      else if (!aberta) etqs.push('<span class="etq aviso">Sem visitas</span>');
+      return `<li><button type="button" data-id="${f.id}">
+        <span class="miniatura" style="${miniatura(ts)}" aria-hidden="true">${ts.length ? '' : ic('talhao')}</span>
+        <span class="info"><span class="nome">${esc(f.nome)}</span>
+          <span class="sub">${esc([f.produtor, f.municipio].filter(Boolean).join(' · '))}</span>
+          <span class="etiquetas">${etqs.join('')}</span></span>
+        <svg class="ic" style="color:var(--muted)"><use href="#i-seta"/></svg></button></li>`;
+    }).join('') || (resumos.length ? '<li class="vazio">Nenhuma fazenda encontrada.</li>' : '');
+  }
+  $('#busca').addEventListener('input', renderLista);
+  $('#filtros').addEventListener('click', e => {
+    const b = e.target.closest('[data-filtro]'); if (!b) return;
+    filtro = b.dataset.filtro; renderLista();
+  });
   $('#lista-fazendas').addEventListener('click', e => {
-    const li = e.target.closest('li'); if (li) abrirFazenda(Number(li.dataset.id));
+    const b = e.target.closest('[data-id]'); if (b) abrirFazenda(Number(b.dataset.id));
   });
 
   // cadastro / edição
@@ -134,45 +213,66 @@
   async function abrirFazenda(id) {
     const f = await db.fazendas.get(id); if (!f) return abrirLista();
     st.fazenda = f;
-    mostrar('fazenda', f.nome);
+    mostrar('fazenda');
     $('#faz-nome').textContent = f.nome;
     $('#faz-sub').textContent = [f.produtor, f.municipio].filter(Boolean).join(' · ');
     if (!mapaF) { mapaF = novoMapa('map-fazenda'); camadaTalhoesF = L.featureGroup().addTo(mapaF); mapaF.on('click', cliqueDesenho); }
     setTimeout(() => mapaF.invalidateSize(), 50);
     const talhoes = await db.talhoes.where('fazendaId').equals(id).toArray();
+    st.talhoesF = talhoes;
     desenharTalhoes(camadaTalhoesF, talhoes);
-    if (talhoes.length) mapaF.fitBounds(camadaTalhoesF.getBounds(), { padding: [20, 20] });
+    // folga embaixo: a folha cobre a parte de baixo do mapa
+    if (talhoes.length) mapaF.fitBounds(camadaTalhoesF.getBounds(), { paddingTopLeft: [20, 80], paddingBottomRight: [20, 50] });
     else posicaoAtual().then(p => p && mapaF.setView([p.lat, p.lng], 15));
 
-    const areaTotal = talhoes.reduce((s, t) => s + (t.areaHa || 0), 0);
-    $('#lista-talhoes').innerHTML = talhoes.length ? talhoes.map(t => `
-      <li><div><strong>${esc(t.nome)}</strong><div class="meta">${esc(t.cultura || 'Cultura não informada')} · ${t.areaHa.toFixed(1)} ha</div></div>
-      <button class="btn small ghost" data-del-talhao="${t.id}">Excluir</button></li>`).join('') +
-      `<li class="vazio-li">Total: ${areaTotal.toFixed(1)} ha em ${talhoes.length} talhão(ões)</li>`
-      : '<li class="vazio-li">Desenhe no mapa ou importe o KML do CAR.</li>';
-
     const visitas = await db.visitas.where('fazendaId').equals(id).reverse().sortBy('inicio');
-    const contagens = await Promise.all(visitas.map(v => db.ocorrencias.where('visitaId').equals(v.id).count()));
-    $('#lista-visitas').innerHTML = visitas.length ? visitas.map((v, i) => `
-      <li><div><strong>${fmtData(v.inicio)}</strong> <span class="pill ${v.status === 'aberta' ? 'aberta' : 'ok'}">${v.status === 'aberta' ? 'em andamento' : 'concluída'}</span>
-        <div class="meta">${fmtHora(v.inicio)} · ${contagens[i]} ocorrência(s)</div></div>
-        <div>${v.status === 'aberta'
-          ? `<button class="btn small primary" data-continuar="${v.id}">Continuar</button>`
-          : `<button class="btn small" data-pdf="${v.id}">PDF</button>`}
-          <button class="btn small ghost" data-del-visita="${v.id}">Excluir</button></div></li>`).join('')
-      : '<li class="vazio-li">Nenhuma visita ainda.</li>';
+    const ocsPorVisita = await Promise.all(visitas.map(v => db.ocorrencias.where('visitaId').equals(v.id).toArray()));
+    const areaTotal = talhoes.reduce((s, t) => s + (t.areaHa || 0), 0);
+    $('#faz-ha').textContent = fmtHa(areaTotal);
+    $('#faz-nt').textContent = talhoes.length;
+    $('#faz-nv').textContent = visitas.length;
+    $('#talhoes-resumo').textContent = talhoes.length ? `${talhoes.length} · ${fmtHa(areaTotal)} ha` : '';
+
+    // ocorrências da última visita concluída, por talhão
+    const iUlt = visitas.findIndex(v => v.status === 'concluida');
+    const ocsUlt = iUlt >= 0 ? ocsPorVisita[iUlt] : [];
+    $('#lista-talhoes').innerHTML = talhoes.length ? talhoes.map(t => {
+      const ocs = ocsUlt.filter(o => o.talhaoId === t.id), altas = ocs.filter(o => o.gravidade === 'alta').length;
+      const etq = altas ? `<span class="etq alta">${plural(altas, 'alta', 'altas')}</span>` : ocs.length ? `<span class="etq aviso">${ocs.length} ocorr.</span>` : '';
+      return `<li><button type="button" class="principal" data-ver-talhao="${t.id}">
+          <span class="quadro">${ic('talhao')}</span>
+          <span class="textos"><b>${esc(t.nome)}</b><span>${esc(t.cultura || 'Cultura não informada')} · ${fmtHa(t.areaHa || 0)} ha</span></span>${etq}</button>
+        <button type="button" class="icone-btn" data-del-talhao="${t.id}" aria-label="Excluir ${esc(t.nome)}">${ic('lixo')}</button></li>`;
+    }).join('') : '<li class="vazio-li">Desenhe no mapa ou importe o KML do CAR.</li>';
+
+    $('#lista-visitas').innerHTML = visitas.length ? visitas.map((v, i) => {
+      const aberta = v.status === 'aberta', ocs = ocsPorVisita[i];
+      const pontos = ocs.length ? contarSev(ocs).map(([k, n]) => `<span><i class="${k}"></i>${n} ${NOME_SEV[k]}</span>`).join('') : '<span>Sem ocorrências</span>';
+      return `<li><span class="textos"><b>${quando(v.inicio)} · ${aberta ? 'em andamento' : fmtDur((v.fim || v.inicio) - v.inicio)}</b>
+          <span class="pontos">${pontos}</span></span>
+        ${aberta ? `<button type="button" class="btn-pdf escuro" data-continuar="${v.id}">Continuar</button>`
+                 : `<button type="button" class="btn-pdf" data-pdf="${v.id}">${ic('pdf')}PDF</button>`}
+        <button type="button" class="icone-btn" data-del-visita="${v.id}" aria-label="Excluir visita de ${fmtData(v.inicio)}">${ic('lixo')}</button></li>`;
+    }).join('') : '<li class="vazio-li">Nenhuma visita ainda.</li>';
     const aberta = visitas.find(v => v.status === 'aberta');
-    $('#btn-nova-visita').textContent = aberta ? 'Continuar visita em andamento' : 'Iniciar visita';
+    $('#txt-nova-visita').textContent = aberta ? 'Continuar visita' : 'Iniciar visita';
     $('#offline-status').textContent = '';
   }
 
   $('#lista-talhoes').addEventListener('click', async e => {
-    const id = Number(e.target.dataset.delTalhao); if (!id) return;
+    const ver = e.target.closest('[data-ver-talhao]');
+    if (ver) {
+      const t = st.talhoesF.find(x => x.id === Number(ver.dataset.verTalhao));
+      if (t) { scrollTo({ top: 0, behavior: 'smooth' }); mapaF.fitBounds(L.geoJSON(t.geojson).getBounds(), { paddingTopLeft: [30, 90], paddingBottomRight: [30, 60] }); }
+      return;
+    }
+    const del = e.target.closest('[data-del-talhao]'); if (!del) return;
     if (!confirm('Excluir este talhão?')) return;
-    await db.talhoes.delete(id); abrirFazenda(st.fazenda.id);
+    await db.talhoes.delete(Number(del.dataset.delTalhao)); abrirFazenda(st.fazenda.id);
   });
   $('#lista-visitas').addEventListener('click', async e => {
-    const d = e.target.dataset;
+    const alvo = e.target.closest('button'); if (!alvo) return;
+    const d = alvo.dataset;
     if (d.continuar) abrirVisita(Number(d.continuar));
     if (d.pdf) gerarPDF(Number(d.pdf));
     if (d.delVisita && confirm('Excluir esta visita e suas ocorrências?')) {
@@ -319,17 +419,20 @@
   }
   function iniciarGPS(onPos) {
     gps.simulado = !!ajustes.modoTeste || !navigator.geolocation;
-    if (gps.simulado) { $('#hud-gps').textContent = 'Modo teste: toque no mapa'; return; }
+    gps.erro = null;
+    if (gps.simulado) return atualizarHud();
     gps.watch = navigator.geolocation.watchPosition(
-      p => onPos({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
-      err => { $('#hud-gps').textContent = 'GPS indisponível: ' + (err.code === 1 ? 'permissão negada' : 'sem sinal'); },
+      p => { gps.erro = null; onPos({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); },
+      err => { gps.erro = err.code === 1 ? 'GPS sem permissão' : 'sem sinal'; atualizarHud(); },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   }
   function pararGPS() {
     if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
     gps.watch = null;
     if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    clearInterval(relogio);
   }
+  let relogio = null;
 
   // ---------- Visita ----------
   let mapaV = null, cam = {};
@@ -344,7 +447,9 @@
     const v = await db.visitas.get(id);
     st.visita = v;
     if (!st.fazenda || st.fazenda.id !== v.fazendaId) st.fazenda = await db.fazendas.get(v.fazendaId);
-    mostrar('visita', 'Visita · ' + st.fazenda.nome);
+    mostrar('visita');
+    $('#hud-fazenda').textContent = st.fazenda.nome;
+    $('#hud-onde').hidden = true;
     if (!mapaV) {
       mapaV = novoMapa('map-visita');
       cam.talhoes = L.featureGroup().addTo(mapaV);
@@ -358,10 +463,15 @@
     st.talhoes = await db.talhoes.where('fazendaId').equals(v.fazendaId).toArray();
     desenharTalhoes(cam.talhoes, st.talhoes);
     cam.trilha.setLatLngs((v.trilha || []).map(p => [p[0], p[1]]));
+    // talhões já percorridos (trilha) entram como vistos; ocorrências entram em desenharPins
+    st.vistos = new Set();
+    (v.trilha || []).forEach(p => { const t = talhaoDe({ lat: p[0], lng: p[1] }); if (t) st.vistos.add(t.id); });
     await desenharPins();
-    if (st.talhoes.length) mapaV.fitBounds(cam.talhoes.getBounds(), { padding: [30, 30] });
+    // folga para o painel de cima e os botões de baixo
+    if (st.talhoes.length) mapaV.fitBounds(cam.talhoes.getBounds(), { paddingTopLeft: [24, 200], paddingBottomRight: [24, 190] });
     else if (v.trilha && v.trilha.length) mapaV.setView(v.trilha.at(-1), 16);
     gps.ultimo = null;
+    clearInterval(relogio); relogio = setInterval(atualizarHud, 30000);
     atualizarHud();
     iniciarGPS(novaPosicao);
     try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* opcional */ }
@@ -383,21 +493,43 @@
       clearTimeout(salvarTrilhaT);
       salvarTrilhaT = setTimeout(() => db.visitas.update(v.id, { trilha: v.trilha }), 1500);
     }
+    const t = talhaoDe(p);
+    if (t) st.vistos.add(t.id);
+    $('#hud-onde').hidden = false;
+    $('#hud-onde-txt').textContent = t ? [t.nome, t.cultura].filter(Boolean).join(' · ') : 'Fora dos talhões';
+    $('#hud-onde').querySelector('small').textContent = t ? 'Você está no' : 'Posição atual';
     atualizarHud();
   }
   function atualizarHud() {
     const v = st.visita; if (!v) return;
-    if (!gps.simulado) $('#hud-gps').textContent = gps.ultimo ? `GPS ±${Math.round(gps.ultimo.acc)} m` : 'GPS: aguardando…';
-    const d = relatorio.distanciaM(v.trilha || []);
-    $('#hud-trilha').textContent = (d >= 1000 ? (d / 1000).toFixed(2) + ' km' : Math.round(d) + ' m') + ' percorridos';
+    $('#hud-tempo').textContent = `Gravando trajeto · ${fmtDur(Date.now() - v.inicio)}`;
+    const acc = gps.ultimo && gps.ultimo.acc;
+    const [valor, nivel, texto] = gps.simulado ? ['Teste', '', 'toque no mapa']
+      : gps.erro ? ['—', 'fraco', gps.erro]
+      : !gps.ultimo ? ['—', '', 'aguardando GPS']
+      : [`± ${Math.round(acc)} m`, acc <= 10 ? 'bom' : acc <= 25 ? 'medio' : 'fraco', acc <= 10 ? 'GPS bom' : acc <= 25 ? 'GPS médio' : 'GPS fraco'];
+    $('#hud-gps').textContent = valor;
+    $('#hud-gps-dot').className = 'sinal ' + nivel;
+    $('#hud-gps-txt').textContent = texto;
+    $('#hud-vistos').textContent = `${st.vistos.size} de ${st.talhoes.length}`;
   }
   async function desenharPins() {
     const ocs = await db.ocorrencias.where('visitaId').equals(st.visita.id).sortBy('criadoEm');
     cam.pins.clearLayers();
-    ocs.forEach((o, i) => L.marker([o.lat, o.lng], { icon: pinIcon(i + 1, o.gravidade) })
-      .bindPopup(`<b>${i + 1}. ${esc(o.tipo)}</b><br>${esc(o.descricao || '')}`).addTo(cam.pins));
-    $('#hud-ocor').textContent = `${ocs.length} ocorrência${ocs.length === 1 ? '' : 's'}`;
+    ocs.forEach((o, i) => {
+      L.marker([o.lat, o.lng], { icon: pinIcon(i + 1, o.gravidade) })
+        .bindPopup(`<b>${i + 1}. ${esc(o.tipo)}</b><br>${esc(o.descricao || '')}`).addTo(cam.pins);
+      if (o.talhaoId && st.talhoes.some(t => t.id === o.talhaoId)) st.vistos.add(o.talhaoId);
+    });
+    $('#hud-ocor').textContent = ocs.length;
+    $('#hud-ocor-txt').textContent = ocs.length === 1 ? 'ocorrência' : 'ocorrências';
+    atualizarHud();
+    return ocs;
   }
+  $('#btn-centralizar').addEventListener('click', () => {
+    if (gps.ultimo) mapaV.setView([gps.ultimo.lat, gps.ultimo.lng], Math.max(mapaV.getZoom(), 16));
+    else toast(gps.simulado ? 'Modo teste: toque no mapa para definir sua posição' : 'Aguardando sinal do GPS…');
+  });
   async function sairDaVisita() {
     pararGPS();
     if (st.visita) await db.visitas.update(st.visita.id, { trilha: st.visita.trilha });
@@ -406,8 +538,9 @@
   }
 
   // ---------- Ocorrência ----------
-  $('#chips-tipo').insertAdjacentHTML('beforeend', TIPOS.map((t, i) => `<label><input type="radio" name="tipo" value="${t}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join(''));
-  $('#chips-sev').insertAdjacentHTML('beforeend', SEV.map(([k, n], i) => `<label><input type="radio" name="gravidade" value="${k}" ${i === 1 ? 'checked' : ''}><span class="${k}">${n}</span></label>`).join(''));
+  const ICONE_TIPO = { 'Praga': 'praga', 'Doença': 'doenca', 'Planta daninha': 'daninha', 'Falha de stand': 'stand', 'Nutricional': 'nutri', 'Outro': 'outro' };
+  $('#chips-tipo').insertAdjacentHTML('beforeend', '<div class="grade">' + TIPOS.map((t, i) => `<label><input type="radio" name="tipo" value="${t}" ${i ? '' : 'checked'}><span>${ic(ICONE_TIPO[t])}${t}</span></label>`).join('') + '</div>');
+  $('#chips-sev').insertAdjacentHTML('beforeend', '<div class="grade">' + SEV.map(([k, n], i) => `<label><input type="radio" name="gravidade" value="${k}" ${i === 1 ? 'checked' : ''}><span class="${k}">${n}</span></label>`).join('') + '</div>');
   let fotosTemp = [], posOcorrencia = null;
 
   $('#btn-ocorrencia').addEventListener('click', () => {
@@ -416,7 +549,8 @@
     fotosTemp = []; renderThumbs();
     $('#form-ocorrencia').reset();
     const t = talhaoDe(posOcorrencia);
-    $('#ocor-pos').textContent = `${posOcorrencia.lat.toFixed(6)}, ${posOcorrencia.lng.toFixed(6)} · ±${Math.round(posOcorrencia.acc)} m · ${t ? t.nome : 'fora dos talhões'}`;
+    const coord = n => n.toFixed(5).replace('.', ',');
+    $('#ocor-pos').textContent = `${t ? t.nome : 'Fora dos talhões'} · ${coord(posOcorrencia.lat)}, ${coord(posOcorrencia.lng)} · ± ${Math.round(posOcorrencia.acc)} m`;
     abrirDlg('#dlg-ocorrencia');
   });
   function talhaoDe(p) {
@@ -460,21 +594,26 @@
     toast('Ocorrência salva');
   });
 
-  // ---------- Finalizar + assinatura ----------
-  const ass = $('#assinatura'), gAss = ass.getContext('2d'); let assinou = false;
-  (() => {
-    let des = false;
-    const pt = e => { const r = ass.getBoundingClientRect(); return [(e.clientX - r.left) * ass.width / r.width, (e.clientY - r.top) * ass.height / r.height]; };
-    ass.addEventListener('pointerdown', e => { des = true; assinou = true; ass.setPointerCapture(e.pointerId); gAss.beginPath(); gAss.moveTo(...pt(e)); });
-    ass.addEventListener('pointermove', e => { if (!des) return; gAss.lineTo(...pt(e)); gAss.lineWidth = 3; gAss.lineCap = 'round'; gAss.strokeStyle = '#123'; gAss.stroke(); });
-    ass.addEventListener('pointerup', () => des = false);
-  })();
-  const limparAss = () => { gAss.clearRect(0, 0, ass.width, ass.height); assinou = false; };
-  $('#btn-limpar-ass').addEventListener('click', limparAss);
-  $('#btn-finalizar').addEventListener('click', () => {
-    const f = $('#form-finalizar'); f.reset(); limparAss();
+  // ---------- Finalizar (assinatura na tela foi retirada; o PDF mantém as linhas para assinar no papel) ----------
+  $('#btn-finalizar').addEventListener('click', async () => {
+    const f = $('#form-finalizar'); f.reset();
     f.elements.observacoes.value = st.visita.observacoes || '';
     f.elements.recomendacoes.value = st.visita.recomendacoes || '';
+    const ocs = await desenharPins();
+    $('#fin-fazenda').textContent = st.fazenda.nome;
+    $('#fin-tempo').textContent = fmtDur(Date.now() - st.visita.inicio);
+    $('#fin-vistos').textContent = `${st.vistos.size} de ${st.talhoes.length}`;
+    $('#fin-ocor').textContent = ocs.length;
+    const sev = contarSev(ocs);
+    $('#fin-barra').innerHTML = sev.map(([k, n]) => `<span class="${k}" style="flex:${n}"></span>`).join('');
+    $('#fin-legenda').innerHTML = sev.length ? sev.map(([k, n]) => `<span><i class="${k}"></i>${n} ${NOME_SEV[k]}</span>`).join('') : '<span>Nenhuma ocorrência registrada</span>';
+    // mais graves primeiro, mantendo o número de cada uma no mapa
+    const numeradas = ocs.map((o, i) => ({ ...o, n: i + 1 })).sort((a, b) => (ORDEM_SEV[b.gravidade] || 0) - (ORDEM_SEV[a.gravidade] || 0));
+    $('#fin-lista-wrap').hidden = !ocs.length;
+    $('#fin-lista').innerHTML = numeradas.map(o => {
+      const t = st.talhoes.find(x => x.id === o.talhaoId);
+      return `<li><span class="pin ${o.gravidade}">${o.n}</span><span><b>${esc(o.tipo)} · ${esc(t ? t.nome : 'fora dos talhões')}</b><span>${esc(o.descricao || 'Sem descrição')}</span></span></li>`;
+    }).join('');
     abrirDlg('#dlg-finalizar');
   });
   $('#dlg-finalizar').addEventListener('close', async () => {
@@ -483,7 +622,7 @@
     const id = st.visita.id;
     await db.visitas.update(id, {
       observacoes: fd.get('observacoes').trim(), recomendacoes: fd.get('recomendacoes').trim(),
-      assinatura: assinou ? ass.toDataURL('image/png') : null, fim: Date.now(), status: 'concluida', trilha: st.visita.trilha
+      fim: Date.now(), status: 'concluida', trilha: st.visita.trilha
     });
     await sairDaVisita();
     gerarPDF(id);

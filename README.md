@@ -8,7 +8,8 @@ App para o engenheiro agrônomo registrar visitas a produtores rurais com GPS, f
 - **Talhões**: desenho no mapa (toque nos cantos) ou importação de **KML do CAR** / GeoJSON, com área em hectares calculada pelo Turf.js.
 - **Visita**: GPS em tempo real, trajeto gravado (ponto a cada 5 m com precisão abaixo de 50 m), tela sempre ligada (Wake Lock).
 - **Ocorrências**: tipo, gravidade, descrição e fotos. Cada foto é reduzida e carimbada com data, hora e coordenadas. O talhão é detectado automaticamente.
-- **Finalizar**: observações, recomendações e assinatura do produtor na tela.
+- **Visita**: painel com precisão do GPS, talhões vistos e ocorrências; mostra em que talhão você está.
+- **Finalizar**: resumo da visita (duração, talhões vistos, ocorrências por gravidade), observações e recomendações. A assinatura na tela foi retirada; o PDF mantém as linhas para assinar no papel.
 - **PDF**: mapa com satélite, talhões, trajeto e pins numerados; resumo por talhão comparando com a visita anterior; ocorrências com fotos; recomendações; assinaturas. No celular abre o menu de compartilhar (WhatsApp).
 - **Offline**: dados no IndexedDB (Dexie); service worker guarda app, bibliotecas e mapas; botão "Baixar mapa offline" pré-carrega a área da fazenda.
 - **Ajustes**: nome, CREA, telefone e logo do agrônomo no PDF; backup/restauração em JSON; dados de exemplo; **modo teste** (posição pelo toque no mapa, para testar sem sair do escritório).
@@ -47,7 +48,7 @@ No celular, abra o link e use "Adicionar à tela inicial".
 | `mapimage.js` | Gera a imagem estática do mapa para o PDF |
 | `relatorio.js` | Monta o PDF com pdfmake |
 | `sw.js` | Service worker (offline e cache de mapas) |
-| `vendor/` | Bibliotecas (Leaflet, Dexie, Turf, pdfmake) |
+| `vendor/` | Bibliotecas (Leaflet, Dexie, Turf, pdfmake) e a fonte Manrope (`vendor/fonts/`, licença SIL OFL) |
 | `tools/mosaico/` | Gera o mosaico de satélite próprio |
 | `tools/publicar.sh` | Publica na Cloudflare |
 | `manifest.webmanifest`, `icons/` | Instalação como app |
@@ -56,7 +57,7 @@ Modelo de dados (Dexie): `fazendas` → `talhoes` → `visitas` → `ocorrencias
 
 ## Bibliotecas (todas open source)
 
-Leaflet 1.9.4 · Dexie 4.0.8 · Turf 7.1.0 · pdfmake 0.2.10, hospedadas junto com o app em `vendor/` e guardadas pelo service worker. Não use CDN externo: se a rede do celular bloquear o CDN, o `app.js` quebra na primeira linha e nenhum botão responde (aconteceu num iPhone).
+Leaflet 1.9.4 · Dexie 4.0.8 · Turf 7.1.0 · pdfmake 0.2.10, hospedadas junto com o app em `vendor/` e guardadas pelo service worker. A fonte Manrope também fica em `vendor/fonts/`. Não use CDN externo: se a rede do celular bloquear o CDN, o `app.js` quebra na primeira linha e nenhum botão responde (aconteceu num iPhone).
 
 Se algum erro de JavaScript acontecer, um aviso vermelho aparece no topo da tela com a mensagem, já que no celular não há console.
 
