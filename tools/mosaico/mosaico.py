@@ -1,4 +1,6 @@
-"""Gera o mosaico de satélite próprio do app a partir do Sentinel-2 (Copernicus).
+"""© 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados.
+
+Gera o mosaico de satélite próprio do app a partir do Sentinel-2 (Copernicus).
 
 Busca cenas Sentinel-2 L2A no catálogo público da AWS (Earth Search, sem conta),
 remove nuvens e sombras pixel a pixel (camada SCL), calcula a mediana de cada pixel

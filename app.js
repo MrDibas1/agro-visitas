@@ -1,4 +1,5 @@
 /* Visita Técnica — protótipo PWA
+   © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados.
    Leaflet (mapa) · Dexie (IndexedDB, offline) · Turf (geometria) · pdfmake (PDF) */
 {
   // ---------- Banco local ----------
@@ -14,6 +15,7 @@
   const TIPOS = ['Praga', 'Doença', 'Planta daninha', 'Falha de stand', 'Nutricional', 'Outro'];
   const SEV = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']];
   const $ = s => document.querySelector(s);
+  console.log('%cVisita Técnica%c desenvolvido por Kauê Moreira · (65) 99251-2476', 'background:#1d3b2a;color:#cbe86b;font-weight:700;padding:2px 6px;border-radius:4px', 'color:#56615a');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtData = d => new Date(d).toLocaleDateString('pt-BR');
 

@@ -1,5 +1,7 @@
-/* Monta o PDF do relatório de visita com pdfmake (visual aprovado em 12/2026). */
+/* Monta o PDF do relatório de visita com pdfmake (visual aprovado em 12/2026).
+   © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados. */
 (function () {
+  const CREDITO = 'Relatório gerado pelo app Visita Técnica · desenvolvido por Kauê Moreira · (65) 99251-2476';
   const COR = { baixa: '#2e7d4f', media: '#e3a21a', alta: '#c2412d' };
   const TXT_SEV = { baixa: '#2e7d4f', media: '#9a6a00', alta: '#c2412d' };       // números coloridos legíveis no branco
   const ETQ = { baixa: ['#e3f1e6', '#1f5a37'], media: ['#fff1cc', '#6b4a00'], alta: ['#fbe3de', '#8e2413'] };
@@ -240,12 +242,17 @@
         ]
       },
       footer: (p, total) => ({
-        margin: [40, 14, 40, 0], stack: [
+        margin: [40, 10, 40, 0], stack: [
           { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.6, lineColor: LINHA }] },
-          { columns: [{ text: rodapeTxt }, { text: `Página ${p} de ${total}`, alignment: 'right' }], fontSize: 8, color: '#7a847c', margin: [0, 6, 0, 0] }
+          { columns: [{ text: rodapeTxt }, { text: `Página ${p} de ${total}`, alignment: 'right' }], fontSize: 8, color: '#7a847c', margin: [0, 6, 0, 0] },
+          // crédito do desenvolvedor, só na última página
+          p === total ? { text: CREDITO, fontSize: 6.5, color: '#a3aca5', alignment: 'center', margin: [0, 5, 0, 0] } : {}
         ]
       }),
-      info: { title: `Visita ${fazenda.nome} ${fmtData(visita.inicio)}`, author: ajustes.nome || '' }
+      info: {
+        title: `Visita ${fazenda.nome} ${fmtData(visita.inicio)}`, author: ajustes.nome || '',
+        creator: 'Visita Técnica, por Kauê Moreira', producer: 'Visita Técnica · Kauê Moreira · (65) 99251-2476'
+      }
     };
     const nomeArq = `Visita ${fazenda.nome} ${fmtData(visita.inicio).replace(/\//g, '-')}.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, '');
     return { pdf: pdfMake.createPdf(dd), nomeArq, mapaIncompleto: !!(mapa && mapa.faltaramTiles) };

@@ -1,4 +1,5 @@
-/* Gera uma imagem estática do mapa (satélite + talhões + trajeto + ocorrências)
+/* © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados.
+   Gera uma imagem estática do mapa (satélite + talhões + trajeto + ocorrências)
    para entrar no PDF. Monta os tiles num <canvas> e desenha os vetores por cima.
    Se os tiles não carregarem (offline sem cache), sai só o desenho vetorial. */
 (function () {

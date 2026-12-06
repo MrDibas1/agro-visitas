@@ -1,0 +1,17 @@
+Visita Técnica
+Copyright (c) 2026 Kauê Moreira · (65) 99251-2476
+Todos os direitos reservados.
+
+Este software (código-fonte, scripts, design das telas e do relatório) é de
+propriedade de Kauê Moreira. Nenhuma parte pode ser copiada, modificada,
+distribuída, sublicenciada ou vendida sem autorização prévia e por escrito do
+autor, exceto o que estiver previsto em contrato firmado com ele.
+
+O uso do aplicativo pelos clientes do autor segue o contrato correspondente.
+
+Componentes de terceiros mantêm suas próprias licenças:
+- Leaflet (BSD-2-Clause), Dexie (Apache-2.0), Turf (MIT), pdfmake (MIT) em vendor/
+- Fonte Manrope (SIL Open Font License 1.1) em vendor/fonts/
+- Imagens de satélite: contém dados modificados do Copernicus Sentinel 2026
+- Limites municipais: IBGE
+- Mapa de ruas: © colaboradores do OpenStreetMap

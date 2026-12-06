@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados.
 # Publica o app no Cloudflare (Worker "agro-visitas", só arquivos estáticos).
 # Junta os arquivos do app com as imagens de satélite geradas por tools/mosaico/mosaico.py
 # numa pasta temporária e envia com o wrangler (precisa estar logado: `wrangler login`).

@@ -1,5 +1,7 @@
 # Visita Técnica — protótipo PWA
 
+© 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados. Veja [LICENSE](LICENSE).
+
 App para o engenheiro agrônomo registrar visitas a produtores rurais com GPS, fotos e ocorrências no mapa, e gerar um relatório em PDF georreferenciado. Funciona offline depois do primeiro acesso.
 
 ## O que já funciona
@@ -96,3 +98,9 @@ Se o processamento parar no meio (queda de internet), rode o mesmo comando de no
 1. Ajustar tipos de ocorrência, campos e o layout do PDF aos relatórios que ele já usa.
 2. Sincronização com backend (PocketBase ou Supabase) para backup na nuvem e acesso em mais de um aparelho.
 3. Importar shapefile (biblioteca `shpjs`), comparar visitas no mapa, QR code para relatório online, NDVI.
+
+## Autoria
+
+Desenvolvido por **Kauê Moreira** · WhatsApp (65) 99251-2476.
+
+A autoria aparece no app (fim da tela Ajustes), na última página de cada PDF (linha discreta no rodapé e campos "Criador"/"Produtor" do arquivo), na tag `author` do HTML, no console do navegador e no topo dos arquivos de código. Uso e redistribuição seguem o [LICENSE](LICENSE) e o contrato com o cliente.

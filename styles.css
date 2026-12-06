@@ -1,4 +1,5 @@
 /* Visita Técnica — visual "campo claro" (design aprovado em 12/2026)
+   © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados.
    Campo: legível sob sol forte, botões grandes (luva/dedo sujo), alto contraste,
    gravidade sempre com cor + palavra. */
 @font-face {
@@ -211,6 +212,9 @@ i.baixa { background: var(--baixa); } i.media { background: var(--media); } i.al
 .cartao { background: var(--cartao); border-radius: 24px; }
 .lista-botoes { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .lista-botoes .btn { justify-content: flex-start; }
+
+.credito { text-align: center; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.credito a { color: var(--escuro); font-weight: 700; white-space: nowrap; }
 
 /* ---------- formulários e folhas (dialogs) ---------- */
 dialog.sheet {
