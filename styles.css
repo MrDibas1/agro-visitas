@@ -124,6 +124,9 @@ body.em-visita .tabbar, body.na-fazenda .tabbar { display: none; }
 .draw-bar span { flex: 1 1 100%; font-size: 14px; font-weight: 700; padding: 2px 4px; }
 .draw-bar .btn { flex: 1; min-height: 44px; background: rgba(255, 255, 255, .14); color: #fff; }
 .draw-bar .btn.primario { background: var(--limao); color: var(--tinta); }
+/* desenhando durante a visita: a barra fica no lugar dos botões de baixo */
+#view-visita .draw-bar { bottom: calc(12px + var(--safe-b)); z-index: 750; max-width: 560px; margin: 0 auto; }
+body.desenhando .rodape-visita { display: none; }
 .folha {
   position: relative; z-index: 700; margin-top: -28px; background: var(--fundo); border-radius: 28px 28px 0 0;
   padding: 22px 20px calc(40px + var(--safe-b)); display: flex; flex-direction: column; gap: 16px; max-width: 760px; margin-inline: auto;

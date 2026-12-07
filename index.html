@@ -9,7 +9,7 @@
   <title>Visita Técnica</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="vendor/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="styles.css">
@@ -81,6 +81,7 @@
         </div>
         <div class="draw-bar" id="draw-bar" hidden>
           <span id="draw-info">Toque no mapa para marcar os cantos</span>
+          <button class="btn" id="draw-gps" hidden>Ponto GPS</button>
           <button class="btn" id="draw-undo">Desfazer</button>
           <button class="btn" id="draw-cancel">Cancelar</button>
           <button class="btn primario" id="draw-ok">Concluir</button>
@@ -131,6 +132,7 @@
       <div class="lateral">
         <button class="redondo" data-camada aria-label="Trocar satélite / mapa de ruas"><svg class="ic"><use href="#i-camadas"/></svg></button>
         <button class="redondo" id="btn-centralizar" aria-label="Centralizar na minha posição"><svg class="ic"><use href="#i-mira"/></svg></button>
+        <button class="redondo" id="btn-desenhar-visita" aria-label="Adicionar talhão"><svg class="ic"><use href="#i-lapis"/></svg></button>
       </div>
       <div class="rodape-visita">
         <div class="onde" id="hud-onde" hidden>
@@ -166,7 +168,7 @@
           <label class="btn"><svg class="ic"><use href="#i-upload"/></svg>Importar backup<input type="file" id="inp-backup" accept=".json" hidden></label>
           <button class="btn" id="btn-demo"><svg class="ic"><use href="#i-casa"/></svg>Carregar dados de exemplo</button>
         </div>
-        <p class="muted small">Os dados ficam guardados neste aparelho. Exporte um backup de vez em quando.</p>
+        <p class="muted small" id="status-dados">Os dados ficam guardados neste aparelho. Exporte um backup de vez em quando.</p>
         <p class="credito">Desenvolvido por Kauê Moreira · <a href="https://wa.me/5565992512476" target="_blank" rel="noopener">WhatsApp (65) 99251-2476</a></p>
       </div>
     </section>
@@ -272,6 +274,7 @@
   <script src="vendor/turf.min.js"></script>
   <script src="vendor/pdfmake.min.js"></script>
   <script src="vendor/vfs_fonts.js"></script>
+  <script src="marca.js"></script>
   <script src="mapimage.js"></script>
   <script src="relatorio.js"></script>
   <script src="app.js"></script>

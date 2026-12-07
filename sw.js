@@ -1,14 +1,14 @@
 /* Service worker: deixa o app abrir sem internet e guarda os mapas já vistos.
    © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados. */
-const VERSAO = 'v17'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
+const VERSAO = 'v21'; // aumente a cada mudança nos arquivos do app, senão o celular continua com a versão antiga
 const APP = 'app-' + VERSAO;
 // aumente também ao publicar um mosaico novo em sat/: os tiles ficam no cache para sempre e
 // misturariam o mosaico antigo com o novo (o cache antigo é apagado ao ativar; o mapa offline precisa ser baixado de novo)
 const TILES = 'tiles-v2';
 // bibliotecas ficam em vendor/ (mesmo site): CDN externo pode estar bloqueado na rede do celular
 const ARQUIVOS = [
-  './', 'index.html', 'styles.css', 'app.js', 'mapimage.js', 'relatorio.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+  './', 'index.html', 'styles.css', 'app.js', 'mapimage.js', 'relatorio.js', 'marca.js', 'manifest.webmanifest',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'vendor/leaflet/leaflet.css', 'vendor/leaflet/leaflet.js',
   'vendor/leaflet/images/layers.png', 'vendor/leaflet/images/layers-2x.png',
   'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png', 'vendor/leaflet/images/marker-shadow.png',

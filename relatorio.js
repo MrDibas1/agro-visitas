@@ -1,7 +1,7 @@
 /* Monta o PDF do relatório de visita com pdfmake (visual aprovado em 12/2026).
    © 2026 Kauê Moreira · (65) 99251-2476 — todos os direitos reservados. */
 (function () {
-  const CREDITO = 'Relatório gerado pelo app Visita Técnica · desenvolvido por Kauê Moreira · (65) 99251-2476';
+  const CREDITO = `Relatório gerado pelo app ${MARCA.nome} · desenvolvido por Kauê Moreira · (65) 99251-2476`;
   const COR = { baixa: '#2e7d4f', media: '#e3a21a', alta: '#c2412d' };
   const TXT_SEV = { baixa: '#2e7d4f', media: '#9a6a00', alta: '#c2412d' };       // números coloridos legíveis no branco
   const ETQ = { baixa: ['#e3f1e6', '#1f5a37'], media: ['#fff1cc', '#6b4a00'], alta: ['#fbe3de', '#8e2413'] };
@@ -251,7 +251,7 @@
       }),
       info: {
         title: `Visita ${fazenda.nome} ${fmtData(visita.inicio)}`, author: ajustes.nome || '',
-        creator: 'Visita Técnica, por Kauê Moreira', producer: 'Visita Técnica · Kauê Moreira · (65) 99251-2476'
+        creator: `${MARCA.nome}, por Kauê Moreira`, producer: `${MARCA.nome} · Kauê Moreira · (65) 99251-2476`
       }
     };
     const nomeArq = `Visita ${fazenda.nome} ${fmtData(visita.inicio).replace(/\//g, '-')}.pdf`.replace(/[^\p{L}\p{N} ._-]/gu, '');

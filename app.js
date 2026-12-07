@@ -15,7 +15,7 @@
   const TIPOS = ['Praga', 'Doença', 'Planta daninha', 'Falha de stand', 'Nutricional', 'Outro'];
   const SEV = [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']];
   const $ = s => document.querySelector(s);
-  console.log('%cVisita Técnica%c desenvolvido por Kauê Moreira · (65) 99251-2476', 'background:#1d3b2a;color:#cbe86b;font-weight:700;padding:2px 6px;border-radius:4px', 'color:#56615a');
+  console.log('%c' + MARCA.nome + '%c desenvolvido por Kauê Moreira · (65) 99251-2476', 'background:#1d3b2a;color:#cbe86b;font-weight:700;padding:2px 6px;border-radius:4px', 'color:#56615a');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtData = d => new Date(d).toLocaleDateString('pt-BR');
 
@@ -56,6 +56,8 @@
 
   // ---------- Navegação ----------
   function mostrar(view) {
+    // trocar de tela no meio de um desenho descarta o desenho (senão a barra e o traço ficam órfãos)
+    if (desenho.ativo && view !== st.view) fimDesenho();
     document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
     st.view = view;
     document.body.classList.toggle('em-visita', view === 'visita');
@@ -68,7 +70,7 @@
     scrollTo(0, 0);
   }
   document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.tab === 'fazendas') abrirLista(); else mostrar('ajustes');
+    if (b.dataset.tab === 'fazendas') abrirLista(); else { mostrar('ajustes'); atualizarStatusDados(); }
   }));
   document.querySelectorAll('[data-voltar]').forEach(b => b.addEventListener('click', () => {
     if (st.view === 'visita') sairDaVisita(); else abrirLista();
@@ -284,17 +286,29 @@
   });
 
   // ---------- Desenhar talhão ----------
-  const desenho = { ativo: false, pts: [], linha: null, marcas: null };
-  $('#btn-desenhar').addEventListener('click', () => {
+  // funciona no mapa da fazenda e no da visita em andamento (a barra muda de lugar)
+  const desenho = { ativo: false, pts: [], linha: null, marcas: null, mapa: null };
+  function iniciarDesenho(mapa, onde) {
     if (desenho.ativo) fimDesenho(); // segundo clique recomeça em vez de empilhar camadas
-    desenho.ativo = true; desenho.pts = [];
-    desenho.linha = L.polygon([], { ...estiloTalhao, dashArray: '6 6' }).addTo(mapaF);
-    desenho.marcas = L.layerGroup().addTo(mapaF);
-    $('#draw-bar').hidden = false; atualizarDesenho();
-    toast('Toque nos cantos do talhão, em ordem');
+    desenho.ativo = true; desenho.pts = []; desenho.mapa = mapa;
+    desenho.linha = L.polygon([], { ...estiloTalhao, dashArray: '6 6' }).addTo(mapa);
+    desenho.marcas = L.layerGroup().addTo(mapa);
+    const bar = $('#draw-bar'); $(onde).appendChild(bar);
+    $('#draw-gps').hidden = mapa !== mapaV;
+    document.body.classList.add('desenhando');
+    bar.hidden = false; atualizarDesenho();
+    toast(mapa === mapaV ? 'Toque nos cantos no mapa ou use "Ponto GPS" em cada canto' : 'Toque nos cantos do talhão, em ordem', 3500);
+  }
+  $('#btn-desenhar').addEventListener('click', () => iniciarDesenho(mapaF, '#view-fazenda .heroi'));
+  $('#btn-desenhar-visita').addEventListener('click', () => iniciarDesenho(mapaV, '#view-visita'));
+  $('#draw-gps').addEventListener('click', () => {
+    const p = gps.ultimo;
+    if (!p) return toast(gps.simulado ? 'Modo teste: toque no mapa para marcar' : 'Aguardando sinal do GPS…');
+    if (p.acc > 25) toast(`GPS impreciso (± ${Math.round(p.acc)} m)`);
+    desenho.pts.push([p.lat, p.lng]); atualizarDesenho();
   });
   function cliqueDesenho(e) {
-    if (!desenho.ativo) return;
+    if (!desenho.ativo || e.target !== desenho.mapa) return;
     desenho.pts.push([e.latlng.lat, e.latlng.lng]); atualizarDesenho();
   }
   function atualizarDesenho() {
@@ -306,8 +320,10 @@
   }
   function fimDesenho() {
     desenho.ativo = false; $('#draw-bar').hidden = true;
-    if (desenho.linha) mapaF.removeLayer(desenho.linha);
-    if (desenho.marcas) mapaF.removeLayer(desenho.marcas);
+    document.body.classList.remove('desenhando');
+    if (desenho.linha) desenho.linha.remove();
+    if (desenho.marcas) desenho.marcas.remove();
+    desenho.linha = desenho.marcas = null;
   }
   $('#draw-undo').addEventListener('click', () => { desenho.pts.pop(); atualizarDesenho(); });
   $('#draw-cancel').addEventListener('click', fimDesenho);
@@ -327,7 +343,8 @@
     proximoTalhao();
   }
   function proximoTalhao() {
-    const t = filaTalhoes[0]; if (!t) return abrirFazenda(st.fazenda.id);
+    const t = filaTalhoes[0];
+    if (!t) return st.view === 'visita' ? recarregarTalhoesVisita() : abrirFazenda(st.fazenda.id);
     const form = $('#form-talhao'); form.reset();
     form.elements.nome.value = t.nome || '';
     $('#talhao-area').textContent = `${areaHa(t.geojson).toFixed(2)} ha` + (filaTalhoes.length > 1 ? ` · faltam ${filaTalhoes.length}` : '');
@@ -459,16 +476,14 @@
       cam.pins = L.layerGroup().addTo(mapaV);
       cam.prec = L.circle([0, 0], { radius: 1, color: '#1e7cf2', weight: 1, fillOpacity: 0.1 });
       cam.eu = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="eu"></div>', iconSize: [18, 18] }) });
-      mapaV.on('click', e => { if (gps.simulado) novaPosicao({ lat: e.latlng.lat, lng: e.latlng.lng, acc: 5 }); });
+      mapaV.on('click', e => {
+        if (desenho.ativo) return cliqueDesenho(e);
+        if (gps.simulado) novaPosicao({ lat: e.latlng.lat, lng: e.latlng.lng, acc: 5 });
+      });
     }
     setTimeout(() => mapaV.invalidateSize(), 50);
-    st.talhoes = await db.talhoes.where('fazendaId').equals(v.fazendaId).toArray();
-    desenharTalhoes(cam.talhoes, st.talhoes);
     cam.trilha.setLatLngs((v.trilha || []).map(p => [p[0], p[1]]));
-    // talhões já percorridos (trilha) entram como vistos; ocorrências entram em desenharPins
-    st.vistos = new Set();
-    (v.trilha || []).forEach(p => { const t = talhaoDe({ lat: p[0], lng: p[1] }); if (t) st.vistos.add(t.id); });
-    await desenharPins();
+    await carregarTalhoesVisita();
     // folga para o painel de cima e os botões de baixo
     if (st.talhoes.length) mapaV.fitBounds(cam.talhoes.getBounds(), { paddingTopLeft: [24, 200], paddingBottomRight: [24, 190] });
     else if (v.trilha && v.trilha.length) mapaV.setView(v.trilha.at(-1), 16);
@@ -477,6 +492,22 @@
     atualizarHud();
     iniciarGPS(novaPosicao);
     try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* opcional */ }
+  }
+
+  async function carregarTalhoesVisita() {
+    const v = st.visita;
+    st.talhoes = await db.talhoes.where('fazendaId').equals(v.fazendaId).toArray();
+    desenharTalhoes(cam.talhoes, st.talhoes);
+    // talhões já percorridos (trilha) entram como vistos; ocorrências entram em desenharPins
+    st.vistos = new Set();
+    (v.trilha || []).forEach(p => { const t = talhaoDe({ lat: p[0], lng: p[1] }); if (t) st.vistos.add(t.id); });
+    await desenharPins();
+  }
+  // talhão criado no meio da visita: entra no mapa, na contagem e no "Você está no"
+  async function recarregarTalhoesVisita() {
+    if (!st.visita) return;
+    await carregarTalhoesVisita();
+    if (gps.ultimo) novaPosicao(gps.ultimo);
   }
 
   let primeiraPos = true, salvarTrilhaT = null;
@@ -533,6 +564,7 @@
     else toast(gps.simulado ? 'Modo teste: toque no mapa para definir sua posição' : 'Aguardando sinal do GPS…');
   });
   async function sairDaVisita() {
+    if (desenho.ativo) fimDesenho();
     pararGPS();
     if (st.visita) await db.visitas.update(st.visita.id, { trilha: st.visita.trilha });
     const fid = st.visita ? st.visita.fazendaId : null; st.visita = null; primeiraPos = true;
@@ -686,13 +718,58 @@
     await carregarAjustes(); toast('Ajustes salvos');
   });
 
+  // ---------- Proteção dos dados ----------
+  // Pede ao navegador para não apagar o IndexedDB quando faltar espaço (no Chrome costuma ser
+  // concedido para o app instalado; no iPhone, o app instalado na tela inicial já não é limpo).
+  const armazenamento = { persistente: null };
+  async function protegerDados() {
+    if (!navigator.storage?.persist) return;
+    try { armazenamento.persistente = (await navigator.storage.persisted()) || (await navigator.storage.persist()); }
+    catch (e) { console.warn('storage.persist', e); }
+  }
+  const visitasConcluidas = () => db.visitas.where('status').equals('concluida').toArray();
+  // visitas finalizadas depois do último backup
+  async function visitasSemBackup() {
+    const ultimo = (await db.kv.get('ultimoBackup'))?.v || 0;
+    return (await visitasConcluidas()).filter(v => (v.fim || v.inicio) > ultimo).length;
+  }
+  async function atualizarStatusDados() {
+    const ultimo = (await db.kv.get('ultimoBackup'))?.v;
+    const pend = await visitasSemBackup();
+    const partes = [armazenamento.persistente
+      ? 'Dados protegidos neste aparelho: o navegador não apaga quando falta espaço.'
+      : 'Os dados ficam só neste aparelho. Instale o app na tela inicial para o navegador não apagá-los.'];
+    partes.push(ultimo ? `Último backup: ${quando(ultimo).toLowerCase()}.` : 'Nenhum backup feito ainda.');
+    if (pend) partes.push(`${plural(pend, 'visita finalizada', 'visitas finalizadas')} sem backup.`);
+    $('#status-dados').textContent = partes.join(' ');
+  }
+  // lembrete ao abrir o app: a cada 3 visitas finalizadas sem backup
+  const LEMBRETE_BACKUP = 3;
+  async function lembrarBackup() {
+    const pend = await visitasSemBackup();
+    if (pend >= LEMBRETE_BACKUP) toast(`${plural(pend, 'visita', 'visitas')} sem backup`, 12000, { rotulo: 'Fazer backup', fn: exportarBackup });
+  }
+
   // ---------- Backup ----------
-  $('#btn-exportar').addEventListener('click', async () => {
+  // No celular abre o menu de compartilhar (Drive, WhatsApp, e-mail); no computador, baixa o arquivo.
+  async function exportarBackup() {
     const dados = {}; for (const t of ['fazendas', 'talhoes', 'visitas', 'ocorrencias', 'kv']) dados[t] = await db[t].toArray();
-    const blob = new Blob([JSON.stringify({ app: 'agro-visitas', versao: 1, em: Date.now(), dados })], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `backup-visitas-${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-  });
+    const em = Date.now();
+    const blob = new Blob([JSON.stringify({ app: 'agro-visitas', versao: 1, em, dados })], { type: 'application/json' });
+    const nomeArq = `backup-visitas-${new Date(em).toLocaleDateString('pt-BR').replace(/\//g, '-')}.json`;
+    const file = new File([blob], nomeArq, { type: 'application/json' });
+    const toque = matchMedia('(pointer: coarse)').matches;
+    if (toque && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: nomeArq }); }
+      catch (e) {
+        if (e.name === 'AbortError') return; // cancelou: não conta como backup
+        baixar(blob, nomeArq);
+      }
+    } else baixar(blob, nomeArq);
+    await db.kv.put({ k: 'ultimoBackup', v: em });
+    toast('Backup feito'); if (st.view === 'ajustes') atualizarStatusDados();
+  }
+  $('#btn-exportar').addEventListener('click', () => exportarBackup().catch(err => toast('Erro no backup: ' + err.message, 4000)));
   $('#inp-backup').addEventListener('change', async e => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     try {
@@ -701,6 +778,7 @@
       await db.transaction('rw', db.fazendas, db.talhoes, db.visitas, db.ocorrencias, db.kv, async () => {
         for (const t of ['fazendas', 'talhoes', 'visitas', 'ocorrencias', 'kv']) { await db[t].clear(); await db[t].bulkAdd(j.dados[t] || []); }
       });
+      await db.kv.put({ k: 'ultimoBackup', v: j.em || Date.now() }); // os dados restaurados já estão nesse backup
       await carregarAjustes(); toast('Backup restaurado'); abrirLista();
     } catch (err) { toast('Erro: ' + err.message, 4000); }
   });
@@ -734,5 +812,6 @@
   window.__debug = { novaPosicao }; // usado em testes automatizados
 
   // ---------- Início ----------
-  carregarAjustes().then(abrirLista);
+  protegerDados();
+  carregarAjustes().then(abrirLista).then(lembrarBackup);
 }

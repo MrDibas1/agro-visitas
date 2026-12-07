@@ -1,0 +1,8 @@
+{
+  "id": "visita-tecnica",
+  "nome": "Visita Técnica",
+  "nomeCurto": "Visitas",
+  "worker": "visita-tecnica",
+  "corTema": "#eef0ea",
+  "recursos": {}
+}

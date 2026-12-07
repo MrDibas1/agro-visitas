@@ -34,9 +34,9 @@ O satélite vem da pasta `sat/`, que não fica no git (é gerada, ver *Mosaico d
 
 GPS, câmera e instalação como app exigem **HTTPS**. O caminho mais simples é publicar a pasta como site estático:
 
-O app está publicado como Worker de arquivos estáticos na Cloudflare: https://agro-visitas.kauemoreiraalternativo.workers.dev
+O app está publicado como Worker de arquivos estáticos na Cloudflare: https://visita-tecnica.agro-visitas.workers.dev
 
-Para publicar de novo (precisa do `wrangler` logado): `bash tools/publicar.sh`. O script junta o app com as imagens de satélite e recusa publicar se algum arquivo do app difere do que está no ar e `VERSAO` em `sw.js` não mudou.
+Para publicar de novo (precisa do `wrangler` logado): `bash tools/publicar.sh` (Visita Técnica) ou `bash tools/publicar.sh pino-verde`; veja [Marcas](#marcas). O script junta o app com as imagens de satélite e recusa publicar se algum arquivo do app difere do que está no ar e `VERSAO` em `sw.js` não mudou.
 
 No celular, abra o link e use "Adicionar à tela inicial".
 
@@ -52,10 +52,36 @@ No celular, abra o link e use "Adicionar à tela inicial".
 | `sw.js` | Service worker (offline e cache de mapas) |
 | `vendor/` | Bibliotecas (Leaflet, Dexie, Turf, pdfmake) e a fonte Manrope (`vendor/fonts/`, licença SIL OFL) |
 | `tools/mosaico/` | Gera o mosaico de satélite próprio |
-| `tools/publicar.sh` | Publica na Cloudflare |
+| `marca.js`, `marcas/` | Nome e recursos de cada marca (ver [Marcas](#marcas)) |
+| `tools/montar.py` | Monta a pasta de uma marca para publicar |
+| `tools/publicar.sh` | Publica uma marca na Cloudflare |
 | `manifest.webmanifest`, `icons/` | Instalação como app |
 
 Modelo de dados (Dexie): `fazendas` → `talhoes` → `visitas` → `ocorrencias`, mais `kv` para os ajustes.
+
+## Marcas
+
+O mesmo código sai com marcas diferentes, uma por cliente. Hoje:
+
+| Marca | Pasta | Endereço |
+| --- | --- | --- |
+| Visita Técnica | `marcas/visita-tecnica/` | https://visita-tecnica.agro-visitas.workers.dev |
+| Pino Verde | `marcas/pino-verde/` | https://pino-verde.agro-visitas.workers.dev |
+
+- `marcas/<id>/marca.json` define `nome`, `nomeCurto` (nome sob o ícone), `worker` (nome do Worker = endereço), `corTema` e `recursos`.
+- `tools/montar.py <id> <pasta>` copia o app e aplica a marca: gera `marca.js` e troca o título, o manifest e a cor do tema. Ícones próprios: coloque em `marcas/<id>/icons/` (mesmos nomes de `icons/`).
+- No código, o nome vem sempre de `MARCA.nome`; nunca escreva o nome de uma marca nos arquivos do app. O `marca.js` do repositório é o da Visita Técnica, para rodar localmente sem montar.
+- **Feature só para uma marca**: ela nasce desligada e é ligada só no `marca.json` de quem a contratou.
+
+  ```js
+  if (temRecurso('talhoes-avancados')) { /* ... */ }
+  ```
+  ```json
+  "recursos": { "talhoes-avancados": true }
+  ```
+- Cada marca é um site separado: os dados de uma não aparecem na outra. O backup é o mesmo formato, então dá para restaurar de uma marca na outra.
+- Ao mudar o app, aumente `VERSAO` em `sw.js` e publique **todas** as marcas.
+- Marca nova: copie uma pasta de `marcas/`, troque `id`, `nome`, `nomeCurto` e `worker`, e rode `bash tools/publicar.sh <id>`.
 
 ## Bibliotecas (todas open source)
 
